@@ -27,6 +27,12 @@
 >
 > Our tool does not guarantee a successful installation in the first attempt, but it should help you get started.
 
+## Aplicación para Windows (en español)
+
+`OpCoreSimplify.exe` es una sola aplicación que lleva Python dentro, así que no hace falta instalar nada. Te guía en siete pasos: reporte de hardware, versión de macOS, ajustes, EFI, mapa USB, pendrive de instalación y la instalación en sí. Descárgala de la página de releases. El código está en `gui/` y se compila con `powershell -ExecutionPolicy Bypass -File gui\build.ps1`.
+
+![Pantalla principal de OpCore Simplify](docs/images/gui-principal.png)
+
 ## ✨ **Features**
 
 1. **Comprehensive Hardware and macOS Support**  

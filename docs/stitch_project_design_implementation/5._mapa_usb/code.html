@@ -1,0 +1,359 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpCore Simplify — Paso 5 de 7 · Mapa USB</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#3525CD',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#4F46E5',
+        'light-on-primary-container': '#DAD7FF',
+        'light-secondary': '#006780',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#76DCFF',
+        'light-on-secondary-container': '#003543',
+        'light-tertiary': '#7E3000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#A44100',
+        'light-on-tertiary-container': '#FFD2BE',
+        'light-success': '#15803D',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#DCFCE7',
+        'light-on-success-container': '#14532D',
+        'light-warning': '#B45309',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FEF3C7',
+        'light-on-warning-container': '#78350F',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F2FF',
+        'light-on-background': '#1B1B24',
+        'light-surface': '#FCF8FF',
+        'light-surface-dim': '#DCD8E5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F2FF',
+        'light-surface-container': '#F0ECF9',
+        'light-surface-container-high': '#EAE6F4',
+        'light-surface-container-highest': '#E4E1EE',
+        'light-on-surface': '#1B1B24',
+        'light-surface-variant': '#E3E0F4',
+        'light-on-surface-variant': '#464555',
+        'light-outline': '#777587',
+        'light-outline-variant': '#C7C4D8',
+        'light-inverse-surface': '#302F39',
+        'light-inverse-on-surface': '#F3EFFC',
+        'light-inverse-primary': '#818CF8',
+        'dark-primary': '#818CF8',
+        'dark-on-primary': '#0B0A1F',
+        'dark-primary-container': '#4F46E5',
+        'dark-on-primary-container': '#EEF2FF',
+        'dark-secondary': '#22D3EE',
+        'dark-on-secondary': '#042F38',
+        'dark-secondary-container': '#0891B2',
+        'dark-on-secondary-container': '#1C1F1F',
+        'dark-tertiary': '#FB923C',
+        'dark-on-tertiary': '#431407',
+        'dark-tertiary-container': '#9A3412',
+        'dark-on-tertiary-container': '#FFEDD5',
+        'dark-success': '#4ADE80',
+        'dark-on-success': '#052E16',
+        'dark-success-container': '#14532D',
+        'dark-on-success-container': '#DCFCE7',
+        'dark-warning': '#FBBF24',
+        'dark-on-warning': '#451A03',
+        'dark-warning-container': '#78350F',
+        'dark-on-warning-container': '#FEF3C7',
+        'dark-error': '#F87171',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0B0A12',
+        'dark-on-background': '#E8E6F3',
+        'dark-surface': '#0F0E17',
+        'dark-surface-dim': '#0B0A12',
+        'dark-surface-bright': '#302D45',
+        'dark-surface-container-lowest': '#08070D',
+        'dark-surface-container-low': '#161522',
+        'dark-surface-container': '#1D1B2B',
+        'dark-surface-container-high': '#262438',
+        'dark-surface-container-highest': '#302D45',
+        'dark-on-surface': '#E8E6F3',
+        'dark-surface-variant': '#3D3A54',
+        'dark-on-surface-variant': '#C2BFD6',
+        'dark-outline': '#8C89A3',
+        'dark-outline-variant': '#3D3A54',
+        'dark-inverse-surface': '#E8E6F3',
+        'dark-inverse-on-surface': '#1B1B24',
+        'dark-inverse-primary': '#4F46E5',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '200ms',
+        'panel-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+        'panel-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+
+  <div class="min-h-[1024px] flex flex-col bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <div class="flex items-center justify-between px-gutter-lg py-gutter-xs bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">system_update_alt</span>
+        <span data-design-text-token="label-md" class="font-label text-label-md">Hay una versión nueva de la base de datos y los kexts (v2.4.1).</span>
+      </div>
+      <button type="button" class="px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:opacity-90">
+        <span data-design-text-token="label-sm">Actualizar</span>
+      </button>
+    </div>
+
+    <div class="flex-1 flex">
+      <!-- 1. Barra lateral izquierda (240 px) -->
+      <aside class="w-60 shrink-0 min-h-[1024px] bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between p-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+        <div class="flex flex-col gap-gutter-xl">
+          <div class="flex items-center gap-gutter-sm pb-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="w-7 h-7 rounded bg-light-primary dark:bg-dark-primary flex items-center justify-center text-light-on-primary dark:text-dark-on-primary" aria-hidden="true">
+              <span class="material-symbols-outlined text-[18px]">memory</span>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">OpCore Simplify</span>
+          </div>
+
+          <nav aria-label="Pasos del asistente" class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+              <span class="material-symbols-outlined text-light-success dark:text-dark-success text-[20px] shrink-0" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm">Reporte de hardware</span>
+            </div>
+            <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+              <span class="material-symbols-outlined text-light-success dark:text-dark-success text-[20px] shrink-0" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm">Versión de macOS</span>
+            </div>
+            <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+              <span class="material-symbols-outlined text-light-success dark:text-dark-success text-[20px] shrink-0" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm">Ajustes del hardware</span>
+            </div>
+            <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+              <span class="material-symbols-outlined text-light-success dark:text-dark-success text-[20px] shrink-0" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm">Generar EFI</span>
+            </div>
+            <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-primary dark:border-dark-primary text-light-on-surface dark:text-dark-on-surface">
+              <span data-design-text-token="label-sm" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm tabular-nums shrink-0">5</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Mapa USB</span>
+            </div>
+            <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span data-design-text-token="label-sm" class="inline-flex items-center justify-center w-5 h-5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm tabular-nums shrink-0">6</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm">Crear USB</span>
+            </div>
+            <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span data-design-text-token="label-sm" class="inline-flex items-center justify-center w-5 h-5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm tabular-nums shrink-0">7</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm">Instalar macOS</span>
+            </div>
+          </nav>
+        </div>
+
+        <button id="theme-toggle" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container-highest w-full">
+          <span id="theme-icon" class="material-symbols-outlined text-[16px]" aria-hidden="true">light_mode</span>
+          <span id="theme-label" data-design-text-token="label-lg">Tema claro</span>
+        </button>
+      </aside>
+
+      <!-- 2. Contenido central + 3. Barra inferior -->
+      <div class="flex-1 flex flex-col justify-between min-w-0">
+        <main class="flex-1 p-page-margin max-w-3xl flex flex-col gap-gutter-lg">
+          <header class="flex flex-col gap-gutter-xs">
+            <h1 data-component-id="typography-headline" data-component-type="typography" data-component-variant="headline" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">
+              Paso 5 de 7 · Mapa USB
+            </h1>
+            <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose text-pretty">
+              El mapa USB hace que funcionen todos los puertos y respeta el límite de 15 por controlador de macOS.
+            </p>
+          </header>
+
+          <!-- Tres opciones seleccionables -->
+          <section class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+            <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-primary dark:border-dark-primary p-gutter-md flex flex-col gap-gutter-xs cursor-pointer">
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Mapear ahora con USBToolBox</span>
+              </div>
+              <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="w-fit inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-success-container dark:bg-dark-success-container text-light-on-success-container dark:text-dark-on-success-container font-label text-label-sm">
+                <span data-design-text-token="label-sm">Recomendada</span>
+              </span>
+            </div>
+
+            <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs cursor-pointer hover:border-light-primary dark:hover:border-dark-primary">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Usar el mapa existente</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">2026-12-18 19:40</span>
+            </div>
+
+            <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs cursor-pointer hover:border-light-primary dark:hover:border-dark-primary">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Omitir y usar el mapa genérico</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Puede desactivar algún puerto.</span>
+            </div>
+          </section>
+
+          <!-- Guía de USBToolBox -->
+          <section class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Guía de USBToolBox</h2>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary dark:text-dark-secondary">Esperando a que cierres USBToolBox…</span>
+            </div>
+            <ol class="list-decimal pl-gutter-lg flex flex-col gap-gutter-xs font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+              <li data-design-text-token="body-sm">Pulsa <code class="font-mono">D</code> y conecta un USB 2.0 y un USB 3.0 en cada puerto (incluidas las dos caras de cada USB-C).</li>
+              <li data-design-text-token="body-sm">Pulsa <code class="font-mono">B</code> y luego <code class="font-mono">S</code>.</li>
+              <li data-design-text-token="body-sm">Deja como máximo 15 puertos por controlador. La webcam y el Bluetooth deben ser tipo 255.</li>
+              <li data-design-text-token="body-sm">Pulsa <code class="font-mono">K</code> para crear el kext y <code class="font-mono">Q</code> para salir.</li>
+            </ol>
+            <div class="px-gutter-md py-gutter-xs rounded bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-sm w-fit">
+              <span data-design-text-token="label-sm">Aviso: no actives &#34;Use Native Classes&#34;.</span>
+            </div>
+          </section>
+
+          <!-- Resultado por controlador -->
+          <section class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Puertos por controlador (máximo 15)</h2>
+              <button type="button" class="px-gutter-md py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm">
+                <span data-design-text-token="label-sm">Volver a mapear</span>
+              </button>
+            </div>
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center gap-gutter-md">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface w-16">XHC0</span>
+                <div class="flex-1 h-2.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+                  <div class="h-full w-3/4 rounded-full bg-light-success dark:bg-dark-success"></div>
+                </div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums w-14 text-right">11 / 15</span>
+              </div>
+              <div class="flex items-center gap-gutter-md">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface w-16">XHC1</span>
+                <div class="flex-1 h-2.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+                  <div class="h-full w-1/3 rounded-full bg-light-secondary dark:bg-dark-secondary"></div>
+                </div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums w-14 text-right">5 / 15</span>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <section id="log-drawer" hidden class="border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest px-gutter-xl py-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Registro técnico (Scripts/wizard.py)</span>
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">content_copy</span>
+              <span data-design-text-token="label-sm">Copiar</span>
+            </button>
+          </div>
+          <pre data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant max-h-28 overflow-y-auto">[16:17:02] USBMap.kext validado: XHC0 (11 puertos), XHC1 (5 puertos).</pre>
+        </section>
+
+        <!-- 3. Barra inferior -->
+        <footer class="border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container-highest">
+              <span data-design-text-token="label-lg">Atrás</span>
+            </button>
+            <button id="btn-toggle-log" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container-highest">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">terminal</span>
+              <span data-design-text-token="label-lg">Ver registro</span>
+            </button>
+          </div>
+
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90">
+            <span data-design-text-token="label-lg">Siguiente</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+          </button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const themeBtn = document.getElementById('theme-toggle');
+      const themeIcon = document.getElementById('theme-icon');
+      const themeLabel = document.getElementById('theme-label');
+      themeBtn.addEventListener('click', function () {
+        const isDark = document.documentElement.classList.toggle('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+        themeLabel.textContent = isDark ? 'Tema claro' : 'Tema oscuro';
+      });
+      document.getElementById('btn-toggle-log').addEventListener('click', function () {
+        const d = document.getElementById('log-drawer');
+        d.hidden = !d.hidden;
+      });
+    })();
+  </script>
+
+
+</body></html>

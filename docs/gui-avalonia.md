@@ -27,7 +27,26 @@ Todas las pantallas del asistente comparten tres zonas:
    6. Crear USB
    7. Instalar macOS
 2. **Contenido central.** El título del paso ("Paso 2 de 7 · Versión de macOS"), una frase que explica qué se hace y el contenido propio del paso.
-3. **Barra inferior.** "Atrás" a la izquierda y la acción principal a la derecha ("Siguiente", "Generar EFI", "Crear USB"…). Un botón "Ver registro" abre un panel desplegable con la salida técnica en texto monoespaciado.
+3. **Barra inferior.** "Atrás" a la izquierda y "Siguiente" a la derecha. Un botón "Ver registro" abre un panel desplegable con la salida técnica en texto monoespaciado. Las acciones de cada paso ("Generar EFI", "Crear USB") van dentro del contenido, no en esta barra.
+
+## Navegación entre pasos
+
+"Siguiente" empieza **desactivado**, con un tono gris y sin flecha de color. Se activa solo cuando el paso está completo. Mientras está desactivado, al pasar el ratón por encima aparece qué falta (por ejemplo "Elige una versión de macOS").
+
+| Paso | Botón de la derecha | Se activa cuando | Qué falta (texto de ayuda) |
+|---|---|---|---|
+| 0. Bienvenida | Empezar | Siempre | — |
+| 1. Reporte de hardware | Siguiente | Hay un reporte elegido y válido | "Elige o crea un reporte de hardware" |
+| 2. Versión de macOS | Siguiente | Hay una versión elegida y, si necesita OCLP, se aceptó el aviso | "Elige una versión de macOS" |
+| 3. Ajustes del hardware | Siguiente | Siempre: los valores propuestos ya son válidos | — |
+| 4. Generar EFI | Siguiente | La EFI se generó sin errores | "Genera la EFI primero" |
+| 5. Mapa USB | Siguiente | Se eligió una opción y, si se mapeó, ningún controlador pasa de 15 puertos | "Elige cómo mapear los puertos USB" |
+| 6. Crear USB | Siguiente: instalar macOS | El USB se creó sin errores | "Crea el USB de instalación primero" |
+| 7. Instalar macOS | Cerrar | Siempre | — |
+
+Durante una operación larga (crear el reporte, generar la EFI, descargar la recuperación o formatear), "Atrás", "Siguiente" y los pasos de la barra lateral se desactivan hasta que termina. "Atrás" no aparece en la pantalla de bienvenida.
+
+En la barra lateral solo se pueden pulsar los pasos hechos y el actual. Si el usuario vuelve atrás y cambia algo que afecta a lo siguiente (otro reporte u otra versión de macOS), los pasos posteriores vuelven a "pendiente".
 
 ## Pantallas
 
@@ -140,4 +159,12 @@ Al final, el botón "Abrir carpeta de la EFI" (para copiarla después al disco i
 
 ## Prompt para Stitch
 
-> Diseña una aplicación de escritorio para Windows 11 llamada "OpCore Simplify", en español, con tema claro y oscuro. Es un asistente de 7 pasos con una barra lateral izquierda que muestra el progreso (Reporte de hardware, Versión de macOS, Ajustes del hardware, Generar EFI, Mapa USB, Crear USB, Instalar macOS), un área central con el contenido del paso y una barra inferior con "Atrás" y la acción principal. Estilo sobrio de herramienta técnica: un color de acento, ámbar para avisos y rojo solo para acciones que borran datos. Incluye estas pantallas: bienvenida; tarjeta del reporte de hardware; lista de versiones de macOS con etiquetas "Recomendada" y "Requiere OCLP"; ajustes del hardware en secciones plegables; generación de la EFI con progreso por etapas y una lista de ajustes de BIOS; mapa USB con tres opciones y barras de puertos por controlador (máximo 15); creación del USB con lista de discos, una confirmación roja en la que hay que escribir BORRAR y progreso por etapas; y una guía final con casillas para instalar macOS.
+> Diseña una aplicación de escritorio para Windows 11 llamada "OpCore Simplify", en español, con tema claro y oscuro. Es un asistente de 7 pasos con una barra lateral izquierda que muestra el progreso (Reporte de hardware, Versión de macOS, Ajustes del hardware, Generar EFI, Mapa USB, Crear USB, Instalar macOS), un área central con el contenido del paso y una barra inferior con "Atrás" y "Siguiente". "Siguiente" se ve desactivado (gris) hasta que el paso está completo, y muestra qué falta al pasar el ratón por encima; dibuja cada pantalla en su estado inicial, con "Siguiente" desactivado, salvo en Bienvenida, Ajustes del hardware y la guía final. Estilo sobrio de herramienta técnica: un color de acento, ámbar para avisos y rojo solo para acciones que borran datos. Incluye estas pantallas: bienvenida; tarjeta del reporte de hardware; lista de versiones de macOS con etiquetas "Recomendada" y "Requiere OCLP"; ajustes del hardware en secciones plegables; generación de la EFI con progreso por etapas y una lista de ajustes de BIOS; mapa USB con tres opciones y barras de puertos por controlador (máximo 15); creación del USB con lista de discos, una confirmación roja en la que hay que escribir BORRAR y progreso por etapas; y una guía final con casillas para instalar macOS.
+
+## Implementación
+
+- `gui/`: la aplicación Avalonia (.NET 9). `MainWindow.cs` contiene las pantallas y las reglas de "Siguiente"; `Backend.cs` arranca Python y habla con él.
+- `Scripts/gui_bridge.py`: recibe órdenes en JSON por stdin y responde por stdout. Las preguntas que el código Python hace en la consola (layout de audio, kexts, SMBIOS…) aparecen como diálogos.
+- `gui/build.ps1` genera `dist\OpCoreSimplify.exe`, un solo archivo con la interfaz, Python 3.14 embebido y el código. Necesita el SDK de .NET 9 y Python con pip.
+- Al abrirse por primera vez, el .exe extrae su contenido en `%LOCALAPPDATA%\OpCoreSimplify`. Ahí quedan también `Results\`, `SysReport\` y `USBMap\`.
+- Para desarrollar: `dotnet run --project gui`. Sin el paquete embebido, usa el código del repo y el `python` del PATH.

@@ -35,7 +35,13 @@ USBTOOLBOX_SHA256 = "715532b242b65be1a93759c67efe9b7987c99e505cd790d4aa9bbca5514
 MAX_PORTS = 15
 
 MIN_DISK_SIZE = 4 * 1024 ** 3
-CONFIRM_WORD = "ERASE"
+CONFIRM_WORD = "BORRAR"
+INSTALL_STEPS = [
+    "Descargar la recuperación de Apple",
+    "Formatear el USB en FAT32",
+    "Copiar la recuperación",
+    "Copiar la EFI",
+]
 
 
 def recovery_args(macos_version):
@@ -178,22 +184,38 @@ class USBInstaller:
         print("")
         self.u.request_input("Pulsa Enter para abrir USBToolBox...")
 
-        if not self.ensure_usbtoolbox():
-            print("No se pudo descargar una copia verificada de USBToolBox.")
+        try:
+            created = self.launch_usbtoolbox()
+        except RuntimeError as e:
+            print(e)
             return False
-        started = datetime.datetime.now().timestamp()
-        subprocess.call([self.usbtoolbox_path], cwd=self.usbtoolbox_dir, creationflags=subprocess.CREATE_NEW_CONSOLE)
-
-        plist_path = os.path.join(self.usb_map_path, "Contents", "Info.plist")
-        if not os.path.isfile(plist_path) or os.path.getmtime(plist_path) < started:
+        if not created:
             print("")
             print("No se creó un UTBMap.kext nuevo.")
-            return False
-        return True
+        return created
+
+    def launch_usbtoolbox(self):
+        """Opens USBToolBox in its own console and waits for it; True if it wrote a new UTBMap.kext."""
+        if not self.ensure_usbtoolbox():
+            raise RuntimeError("No se pudo descargar una copia verificada de USBToolBox.")
+        started = datetime.datetime.now().timestamp()
+        subprocess.call([self.usbtoolbox_path], cwd=self.usbtoolbox_dir, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        return self.map_written_since(started)
+
+    def map_written_since(self, started):
+        plist_path = os.path.join(self.usb_map_path, "Contents", "Info.plist")
+        return os.path.isfile(plist_path) and os.path.getmtime(plist_path) >= started
+
+    def map_counts(self):
+        """Ports per controller in the saved UTBMap.kext; empty if there is no map."""
+        plist_path = os.path.join(self.usb_map_path, "Contents", "Info.plist")
+        if not os.path.isfile(plist_path):
+            return {}
+        with open(plist_path, "rb") as f:
+            return map_port_counts(plistlib.load(f))
 
     def check_usb_map(self):
-        with open(os.path.join(self.usb_map_path, "Contents", "Info.plist"), "rb") as f:
-            counts = map_port_counts(plistlib.load(f))
+        counts = self.map_counts()
         print("")
         for controller, count in counts.items():
             warning = "  \033[91m<- supera el límite de {}, vuelve a mapear\033[0m".format(MAX_PORTS) if count > MAX_PORTS else ""
@@ -353,6 +375,34 @@ class USBInstaller:
         if code != 0:
             raise RuntimeError("macrecovery falló (código {}).".format(code))
 
+    def write_installer(self, disk, efi_dir, macos_version):
+        """Downloads the recovery, erases the disk and copies recovery + EFI. Returns the drive root; raises on failure."""
+        title = "Preparando el USB de instalación"
+        # Download first: if Apple or GitHub is unreachable, the drive is left untouched.
+        work_dir = self.u.get_temporary_dir()
+        try:
+            self.u.progress_bar(title, INSTALL_STEPS, 0)
+            if not self.ensure_macrecovery():
+                raise RuntimeError("No se pudo descargar una copia verificada de macrecovery.py. No se borró nada.")
+            recovery_dir = os.path.join(work_dir, "com.apple.recovery.boot")
+            self.download_recovery(macos_version, recovery_dir)
+
+            self.u.progress_bar(title, INSTALL_STEPS, 1)
+            print("Formateando el disco {} en FAT32 (GPT)...".format(disk["Number"]))
+            letter, error = self._format(disk, work_dir)
+            if not letter:
+                raise RuntimeError("Falló el formateo: {}".format(error or "no se obtuvo la letra de unidad"))
+            target = "{}:\\".format(letter)
+
+            self.u.progress_bar(title, INSTALL_STEPS, 2)
+            shutil.copytree(recovery_dir, os.path.join(target, "com.apple.recovery.boot"))
+            self.u.progress_bar(title, INSTALL_STEPS, 3)
+            shutil.copytree(efi_dir, os.path.join(target, "EFI"))
+            self.u.progress_bar(title, INSTALL_STEPS, len(INSTALL_STEPS), done=True)
+            return target
+        finally:
+            shutil.rmtree(work_dir, ignore_errors=True)
+
     def create(self, efi_dir, macos_version, macos_name=None):
         macos_name = macos_name or macos_version
         if os.name != "nt":
@@ -383,31 +433,10 @@ class USBInstaller:
         if self.u.request_input("Escribe {} para continuar: ".format(CONFIRM_WORD)).strip() != CONFIRM_WORD:
             return self._fail("Cancelado. No se borró nada.")
 
-        self.u.head("Preparando el USB de instalación")
-        print("")
-        # Download first: if Apple or GitHub is unreachable, the drive is left untouched.
-        work_dir = self.u.get_temporary_dir()
         try:
-            if not self.ensure_macrecovery():
-                return self._fail("No se pudo descargar una copia verificada de macrecovery.py.")
-            recovery_dir = os.path.join(work_dir, "com.apple.recovery.boot")
-            self.download_recovery(macos_version, recovery_dir)
-
-            print("")
-            print("Formateando el disco {} en FAT32 (GPT)...".format(disk["Number"]))
-            letter, error = self._format(disk, work_dir)
-            if not letter:
-                return self._fail("Falló el formateo: {}".format(error or "no se obtuvo la letra de unidad"))
-            target = "{}:\\".format(letter)
-
-            print("Copiando la recuperación a {}...".format(target))
-            shutil.copytree(recovery_dir, os.path.join(target, "com.apple.recovery.boot"))
-            print("Copiando la EFI a {}...".format(target))
-            shutil.copytree(efi_dir, os.path.join(target, "EFI"))
+            target = self.write_installer(disk, efi_dir, macos_version)
         except Exception as e:
             return self._fail("Error: {}".format(e))
-        finally:
-            shutil.rmtree(work_dir, ignore_errors=True)
 
         print("")
         print("\033[92mUSB de instalación listo en {}\033[0m".format(target))

@@ -165,3 +165,8 @@ OCK_Files
 SysReport/
 Results/
 USBMap/
+
+# Avalonia GUI build output
+gui/bin/
+gui/obj/
+dist/

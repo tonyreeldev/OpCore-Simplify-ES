@@ -1,0 +1,54 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="OpCoreSimplify.Gui.App"
+             RequestedThemeVariant="Default">
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#4F46E5" />
+        <ColorPaletteResources x:Key="Dark" Accent="#818CF8" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <!-- Locked sidebar steps: dimmed text, not Fluent's grey disabled box -->
+    <Style Selector="Button.nav:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+  </Application.Styles>
+
+  <!-- Colors from docs/stitch_project_design_implementation/opcore_simplify_design_system.md -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="BackgroundBrush" Color="#FCF8FF" />
+          <SolidColorBrush x:Key="SidebarBrush" Color="#F0ECF9" />
+          <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="OutlineBrush" Color="#C7C4D8" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#464555" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#4F46E5" />
+          <SolidColorBrush x:Key="SuccessBrush" Color="#15803D" />
+          <SolidColorBrush x:Key="SuccessBackBrush" Color="#DCFCE7" />
+          <SolidColorBrush x:Key="WarningBrush" Color="#B45309" />
+          <SolidColorBrush x:Key="WarningBackBrush" Color="#FEF3C7" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#BA1A1A" />
+          <SolidColorBrush x:Key="DangerBackBrush" Color="#FFDAD6" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="BackgroundBrush" Color="#0F0E17" />
+          <SolidColorBrush x:Key="SidebarBrush" Color="#161522" />
+          <SolidColorBrush x:Key="CardBrush" Color="#1D1B2B" />
+          <SolidColorBrush x:Key="OutlineBrush" Color="#3D3A54" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#C2BFD6" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#818CF8" />
+          <SolidColorBrush x:Key="SuccessBrush" Color="#4ADE80" />
+          <SolidColorBrush x:Key="SuccessBackBrush" Color="#14532D" />
+          <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
+          <SolidColorBrush x:Key="WarningBackBrush" Color="#78350F" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#F87171" />
+          <SolidColorBrush x:Key="DangerBackBrush" Color="#7F1D1D" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>
