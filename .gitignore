@@ -170,3 +170,6 @@ USBMap/
 gui/bin/
 gui/obj/
 dist/
+
+# Claude Code memory (kept in OneDrive, not in the public repo)
+docs/claude-memory/
