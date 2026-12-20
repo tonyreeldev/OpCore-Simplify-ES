@@ -817,6 +817,8 @@ class ConfigProdigy:
 
         config["Misc"]["BlessOverride"] = []
         config["Misc"]["Boot"]["PickerMode"] = "External"
+        # The macOS recovery/installer entry counts as auxiliary; hiding it leaves only Windows in the picker
+        config["Misc"]["Boot"]["HideAuxiliary"] = False
         config["Misc"]["Debug"]["AppleDebug"] = config["Misc"]["Debug"]["ApplePanic"] = False
         config["Misc"]["Debug"]["DisableWatchDog"] = True
         config["Misc"]["Entries"] = []

@@ -40,10 +40,11 @@ class ResourceFetcher:
         }
         self.buffer_size = 16 * 1024
 
-    def _make_request(self, resource_url, timeout=10):
+    def _make_request(self, resource_url, timeout=10, compressed=True):
         try:
             headers = dict(self.request_headers)
-            headers["Accept-Encoding"] = "gzip, deflate"
+            if compressed:
+                headers["Accept-Encoding"] = "gzip, deflate"
             
             return urlopen(Request(resource_url, headers=headers), timeout=timeout, context=get_ssl_context())
         except socket.timeout as e:
@@ -172,7 +173,8 @@ class ResourceFetcher:
             attempt += 1
             if attempt > 1:
                 time.sleep(2 ** (attempt - 1))  # backoff: 2s, 4s
-            response = self._make_request(resource_url)
+            # Saved bytes are written as received, so they must not be transfer-compressed.
+            response = self._make_request(resource_url, compressed=False)
 
             if not response:
                 print("Failed to fetch content from {}. Retrying...".format(resource_url))

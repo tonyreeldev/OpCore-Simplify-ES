@@ -9,6 +9,8 @@ from Scripts import kext_maestro
 from Scripts import report_validator
 from Scripts import run
 from Scripts import smbios
+from Scripts import usb_installer
+from Scripts import wizard
 from Scripts import utils
 import updater
 import os
@@ -31,6 +33,7 @@ class OCPE:
         self.s = smbios.SMBIOS()
         self.v = report_validator.ReportValidator()
         self.r = run.Run()
+        self.usb = usb_installer.USBInstaller()
         self.result_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), "Results")
 
     def select_hardware_report(self):
@@ -329,7 +332,7 @@ class OCPE:
             print("")
         
         print("* USB Mapping:")
-        print("    - Use USBToolBox tool to map USB ports.")
+        print("    - Use USBToolBox tool to map USB ports (or option 7, which does it for you).")
         print("    - Add created UTBMap.kext into the {} folder.".format("EFI\\OC\\Kexts" if os.name == "nt" else "EFI/OC/Kexts"))
         print("    - Remove UTBDefault.kext in the {} folder.".format("EFI\\OC\\Kexts" if os.name == "nt" else "EFI/OC/Kexts"))
         print("    - Edit config.plist:")
@@ -370,6 +373,9 @@ class OCPE:
             print("4. Customize Kexts")
             print("5. Customize SMBIOS Model")
             print("6. Build OpenCore EFI")
+            print("7. Prepare USB Installer")
+            print("")
+            print("A. Asistente completo (todo en uno, en español)")
             print("")
             print("Q. Quit")
             print("")
@@ -389,6 +395,10 @@ class OCPE:
                 self.ac.select_acpi_patches(customized_hardware, disabled_devices)
                 needs_oclp = self.k.select_required_kexts(customized_hardware, macos_version, needs_oclp, self.ac.patches)
                 self.s.smbios_specific_options(customized_hardware, smbios_model, macos_version, self.ac.patches, self.k)
+
+            if option.lower() == "a":
+                wizard.Wizard(self).run()
+                continue
 
             if not hardware_report_path:
                 self.u.head()
@@ -411,6 +421,8 @@ class OCPE:
             elif option == "5":
                 smbios_model = self.s.customize_smbios_model(customized_hardware, smbios_model, macos_version)
                 self.s.smbios_specific_options(customized_hardware, smbios_model, macos_version, self.ac.patches, self.k)
+            elif option == "7":
+                self.usb.create(os.path.join(self.result_dir, "EFI"), macos_version, os_data.get_macos_name_by_darwin(macos_version))
             elif option == "6":
                 if needs_oclp and not self.show_oclp_warning(macos_version):
                     macos_version = self.select_macos_version(native_macos_version, ocl_patched_macos_version, suggested_macos_version)

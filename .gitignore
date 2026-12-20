@@ -164,3 +164,4 @@ OCK_Files
 # Local hardware data and build output
 SysReport/
 Results/
+USBMap/
