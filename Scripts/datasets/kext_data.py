@@ -212,7 +212,8 @@ kexts = [
         requires_kexts=["IO80211FamilyLegacy"],
         download_info={
             "id": 590725096,
-            "url": "https://raw.githubusercontent.com/dortania/OpenCore-Legacy-Patcher/main/payloads/Kexts/Wifi/AirPortBrcmNIC-Tahoe-v1.0.0.zip"
+            "url": "https://raw.githubusercontent.com/dortania/OpenCore-Legacy-Patcher/c3499abca09fd2c7b51afe8538e491230d5ffb4c/payloads/Kexts/Wifi/AirPortBrcmNIC-Tahoe-v1.0.0.zip",
+            "sha256": "04edd7127ce096f5de9f8112af6d06744f27e5bc659e3d6516408755cb9af032"
         }
     ),
     KextInfo(
@@ -288,7 +289,8 @@ kexts = [
         allow_force_load=False,
         download_info={
             "id": 817294638,
-            "url": "https://github.com/dortania/OpenCore-Legacy-Patcher/raw/main/payloads/Kexts/Wifi/IO80211FamilyLegacy-v1.0.0.zip"
+            "url": "https://raw.githubusercontent.com/dortania/OpenCore-Legacy-Patcher/c3499abca09fd2c7b51afe8538e491230d5ffb4c/payloads/Kexts/Wifi/IO80211FamilyLegacy-v1.0.0.zip",
+            "sha256": "e681dcc76a2cd2cea4b0ad5f27a3c816055fde3cdccd890dd10a3e2c84e96d93"
         }
     ),
     KextInfo(
@@ -301,7 +303,8 @@ kexts = [
         allow_force_load=False,
         download_info={
             "id": 926584761,
-            "url": "https://github.com/dortania/OpenCore-Legacy-Patcher/raw/main/payloads/Kexts/Wifi/IOSkywalkFamily-v1.2.0.zip"
+            "url": "https://raw.githubusercontent.com/dortania/OpenCore-Legacy-Patcher/c3499abca09fd2c7b51afe8538e491230d5ffb4c/payloads/Kexts/Wifi/IOSkywalkFamily-v1.2.0.zip",
+            "sha256": "1e12b7ef42f55b39ea54ada97b46331220668b2c48a28656e9875c5145fe2479"
         }
     ),
     KextInfo(
