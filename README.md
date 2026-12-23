@@ -161,6 +161,7 @@ Distributed under the BSD 3-Clause License. See `LICENSE` for more information.
 
 - [OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) and [kexts](https://github.com/lzhoang2801/OpCore-Simplify/blob/main/Scripts/datasets/kext_data.py) – The backbone of this project.
 - [SSDTTime](https://github.com/corpnewt/SSDTTime) – SSDT patching utilities.
+- [Flavours-MyDisk](https://github.com/chris1111/My-Simple-OC-Themes) by chris1111 – Default boot picker theme, downloaded from its author when the EFI is built.
 
 ## 📞 **Contact**
 

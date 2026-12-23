@@ -6,6 +6,7 @@ from Scripts import config_prodigy
 from Scripts import gathering_files
 from Scripts import hardware_customizer
 from Scripts import kext_maestro
+from Scripts import picker_theme
 from Scripts import report_validator
 from Scripts import run
 from Scripts import smbios
@@ -243,6 +244,7 @@ class OCPE:
 
         self.u.progress_bar(title, steps, 3)
         self.co.genarate(hardware_report, disabled_devices, smbios_model, macos_version, needs_oclp, self.k.kexts, config_data)
+        picker_theme.install(self.o.fetcher, self.k.ock_files_dir, os.path.join(self.result_dir, "EFI", "OC"), config_data["Misc"]["Boot"])
         self.u.write_file(config_file, config_data)
 
         self.u.progress_bar(title, steps, 4)
@@ -262,8 +264,7 @@ class OCPE:
         picker_variant = config_data.get("Misc", {}).get("Boot", {}).get("PickerVariant")
         if picker_variant in (None, "Auto"):
             picker_variant = "Acidanthera/GoldenGate" 
-        if os.name == "nt":
-            picker_variant = picker_variant.replace("/", "\\")
+        picker_variant = picker_variant.replace("\\", "/").replace("/", os.sep)
 
         resources_image_dir = os.path.join(self.result_dir, "EFI", "OC", "Resources", "Image")
         available_picker_variants = self.u.find_matching_paths(resources_image_dir, type_filter="dir")
