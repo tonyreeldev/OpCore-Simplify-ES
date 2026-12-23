@@ -255,8 +255,9 @@ def filter_manifest(data):
 def installer_volume(package):
     """hfs_writer.Volume with the same files createinstallmedia puts on a USB. package: Window of InstallAssistant.pkg"""
     members = images.xar_members(package)
-    shared_support = members["SharedSupport.dmg"][0]
-    partitions = [window for name, window in images.udif_partitions(shared_support) if "Apple_HFS" in name]
+    # The package is itself a .dmg, and Apple's postinstall links all of it as SharedSupport.dmg: the installer checks
+    # its signature and calls itself damaged if it only finds the inner image.
+    partitions = [window for name, window in images.udif_partitions(package) if "Apple_HFS" in name]
     support = images.HFSPlus(partitions[0])
     bundle = next((p for p in support.entries if p.startswith(ASSETS) and p.endswith(".zip")), None)
     if not bundle:
@@ -282,8 +283,8 @@ def installer_volume(package):
             volume.add_bytes(path, data, mode)
         if path == app + "/Contents/Resources/ProductPageIcon.icns":
             volume.add_bytes(".VolumeIcon.icns", data)
-    volume.add_file(app + "/Contents/SharedSupport/SharedSupport.dmg", shared_support.size,
-                    _stream(lambda: images.sub_window(shared_support, 0, shared_support.size), shared_support.size))
+    volume.add_file(app + "/Contents/SharedSupport/SharedSupport.dmg", package.size,
+                    _stream(lambda: images.sub_window(package, 0, package.size), package.size))
 
     names = set(update.namelist())
     if "AssetData/Restore/BaseSystem.dmg" in names:
