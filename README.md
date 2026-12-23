@@ -38,6 +38,20 @@ El pendrive de instalación se puede crear de dos formas:
 
 ![Pantalla principal de OpCore Simplify](docs/images/gui-principal.png)
 
+**Elegir el tema del menú de arranque**
+
+![Galería de temas con vista previa](docs/images/tema-galeria.png)
+
+**Generar la EFI**
+
+![Paso Generar EFI con el tema elegido](docs/images/generar-efi.png)
+
+**Crear el pendrive sin conexión**
+
+![Paso Crear USB en modo sin conexión](docs/images/crear-usb.png)
+
+Cómo está hecha la aplicación y qué haría falta para una versión de Mac: [docs/arquitectura.md](docs/arquitectura.md).
+
 ## ✨ **Features**
 
 1. **Comprehensive Hardware and macOS Support**  
