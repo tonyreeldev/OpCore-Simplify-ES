@@ -475,7 +475,12 @@ class USBInstaller:
 
     def _run_offline_writer(self, disk, package, mac_size, work_dir):
         """Formats and writes in one elevated process, so Windows asks for permission only once."""
-        status_path, job_path = os.path.join(work_dir, "status.json"), os.path.join(work_dir, "job.json")
+        job_path = os.path.join(work_dir, "job.json")
+        # Not in work_dir: mkdtemp only lets a file's owner read it, and the owner of what the elevated process
+        # writes is Administrators, so its progress and result were unreadable from here.
+        status_path = os.path.join(self.offline_dir, "status.json")
+        if os.path.exists(status_path):
+            os.remove(status_path)
         with open(job_path, "w", encoding="utf-8") as f:
             json.dump({"disk": disk, "package": package, "mac_size": mac_size, "status": status_path}, f)
         quote = lambda text: text.replace("'", "''")
