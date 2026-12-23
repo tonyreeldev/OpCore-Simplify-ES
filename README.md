@@ -31,6 +31,11 @@
 
 `OpCoreSimplify.exe` es una sola aplicación que lleva Python dentro, así que no hace falta instalar nada. Te guía en siete pasos: reporte de hardware, versión de macOS, ajustes, EFI, mapa USB, pendrive de instalación y la instalación en sí. Descárgala de la página de releases. El código está en `gui/` y se compila con `powershell -ExecutionPolicy Bypass -File gui\build.ps1`.
 
+El pendrive de instalación se puede crear de dos formas:
+
+- **En línea** (USB de 4 GB o más): lleva la recuperación de Apple y macOS se descarga durante la instalación.
+- **Sin conexión** (USB de 32 GB o más): lleva macOS completo, de Big Sur a Tahoe, descargado de Apple y comprobado trozo a trozo. Se crea desde Windows, sin Mac. En OpenCore se elige «Install macOS…» y se instala sin internet y sin usar la Terminal.
+
 ![Pantalla principal de OpCore Simplify](docs/images/gui-principal.png)
 
 ## ✨ **Features**

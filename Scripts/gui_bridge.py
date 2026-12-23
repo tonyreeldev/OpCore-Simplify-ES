@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from Scripts import offline_installer
 from Scripts import usb_installer
 from Scripts import utils
 from Scripts import wizard
@@ -232,11 +233,21 @@ class Bridge:
         self.state["disks"] = {int(d["Number"]): d for d in disks}
         return [{"number": int(d["Number"]), "name": d.get("FriendlyName") or "USB", "size_gb": round(d["Size"] / 1024 ** 3, 1)} for d in disks]
 
-    def create_usb(self, number, confirm):
+    def offline_info(self):
+        """Offline installer for the chosen macOS, or None if that version has none."""
+        if not offline_installer.supported(self.state["macos_version"]):
+            return None
+        info = self.get_app().usb.offline_info(self.state["macos_version"])
+        return {"version": info["version"], "downloaded": info["downloaded"],
+                "size_gb": round(info["size"] / 1e9, 1), "usb_gb": round(info["usb_size"] / 1024 ** 3, 1)}
+
+    def create_usb(self, number, confirm, offline=False):
         if confirm != usb_installer.CONFIRM_WORD:
             raise RuntimeError("Falta la confirmación. No se borró nada.")
         disk = self.state["disks"][int(number)]
-        target = self.get_app().usb.write_installer(disk, self.state["efi_dir"], self.state["macos_version"])
+        usb = self.get_app().usb
+        write = usb.write_offline_installer if offline else usb.write_installer
+        target = write(disk, self.state["efi_dir"], self.state["macos_version"])
         return {"target": target}
 
     def handle(self, message):
@@ -260,7 +271,8 @@ class Bridge:
 
 
 COMMANDS = {"report_summary", "load_report", "export_report", "select_macos", "customize", "build_efi",
-            "usb_map_status", "prepare_usbtoolbox", "finish_usbtoolbox", "apply_usb_map", "list_disks", "create_usb"}
+            "usb_map_status", "prepare_usbtoolbox", "finish_usbtoolbox", "apply_usb_map", "list_disks", "offline_info",
+            "create_usb"}
 
 
 def main():

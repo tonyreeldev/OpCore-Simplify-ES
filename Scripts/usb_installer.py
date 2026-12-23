@@ -1,4 +1,5 @@
 from Scripts import integrity_checker
+from Scripts import offline_installer
 from Scripts import resource_fetcher
 from Scripts import run
 from Scripts import utils
@@ -42,6 +43,13 @@ INSTALL_STEPS = [
     "Copiar la recuperación",
     "Copiar la EFI",
 ]
+OFFLINE_STEPS = [
+    "Descargar el instalador completo de Apple",
+    "Preparar el USB",
+    "Copiar el instalador de macOS",
+    "Comprobar lo copiado",
+    "Copiar la EFI",
+]
 
 
 def recovery_args(macos_version):
@@ -63,18 +71,25 @@ def usable_disks(disks):
     ]
 
 
-def format_script(disk):
+def guard_lines(disk):
+    """Checks the disk is still the chosen one and wipes it."""
     number = int(disk["Number"])
     size = int(disk["Size"])
     serial = str(disk.get("SerialNumber") or "").strip().replace("'", "''")
     # The guard re-reads the disk right before erasing: if it was swapped or renumbered, nothing is touched.
-    return "\n".join([
+    return [
         "$ErrorActionPreference = 'Stop'",
         "$d = Get-Disk -Number {}".format(number),
         "if ($d.BusType -ne 'USB' -or $d.IsBoot -or $d.IsSystem -or $d.Size -ne {} -or \"$($d.SerialNumber)\".Trim() -ne '{}') {{ throw 'The selected disk changed. Nothing was erased.' }}".format(size, serial),
         "if ($d.IsReadOnly) { throw 'The disk is read-only.' }",
         "if ($d.IsOffline) {{ Set-Disk -Number {} -IsOffline $false }}".format(number),
         "if ($d.PartitionStyle -ne 'RAW') {{ Clear-Disk -Number {} -RemoveData -RemoveOEM -Confirm:$false }}".format(number),
+    ]
+
+
+def format_script(disk):
+    number = int(disk["Number"])
+    return "\n".join(guard_lines(disk) + [
         "Initialize-Disk -Number {} -PartitionStyle GPT".format(number),
         # FAT32 volumes over 32 GB cannot be created by Windows; 16 GB is plenty for EFI + recovery.
         "$size = [Math]::Min(16GB, (Get-Disk -Number {}).LargestFreeExtent)".format(number),
@@ -161,6 +176,7 @@ class USBInstaller:
         # replace OCK_Files/<product> folders (OCK_Files/USBToolBox is the USBToolBox kext), which wiped the map.
         self.usbtoolbox_dir = os.path.join(root, "USBMap")
         self.usbtoolbox_path = os.path.join(self.usbtoolbox_dir, "Windows.exe")
+        self.offline_dir = os.path.join(root, "Instaladores")  # not under OCK_Files, for the same reason
         self.usb_map_path = os.path.join(self.usbtoolbox_dir, "UTBMap.kext")
 
     def ensure_usbtoolbox(self):
@@ -403,6 +419,112 @@ class USBInstaller:
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
 
+    def offline_info(self, macos_version):
+        """What the offline mode would download: version, build, size and whether it is already here."""
+        found = offline_installer.latest_installer(macos_version)
+        found["pieces"] = offline_installer.fetch_pieces(found)
+        found["path"] = os.path.join(self.offline_dir, "InstallAssistant-{}-{}.pkg".format(found["version"], found["build"]))
+        found["downloaded"] = offline_installer.Download(found["url"], found["pieces"], found["path"]).ready()
+        # The installer grows by about 1.5 GB once Apple's base system is unpacked; the exact size is checked later.
+        found["usb_size"] = found["size"] + offline_installer.EFI_PARTITION + 2 * 1024 ** 3
+        return found
+
+    def _offline_progress(self, index):
+        title, shown = "Preparando el USB de instalación sin conexión", [None]
+
+        def report(done=None, total=None):
+            percent = None if not total else int(done * 100 / total)
+            if percent == shown[0] and percent is not None:
+                return
+            shown[0] = percent
+            steps = list(OFFLINE_STEPS)
+            if percent is not None:
+                steps[index] += " ({} %)".format(percent)
+            self.u.progress_bar(title, steps, index)
+        return report
+
+    def write_offline_installer(self, disk, efi_dir, macos_version):
+        """Downloads the full installer, then formats the USB and writes it. Returns the drive root; raises on failure."""
+        self._offline_progress(0)()
+        info = self.offline_info(macos_version)
+        os.makedirs(self.offline_dir, exist_ok=True)
+        download = offline_installer.Download(info["url"], info["pieces"], info["path"], self._offline_progress(0))
+        if shutil.disk_usage(self.offline_dir).free < download.missing_bytes() + 2 * 1024 ** 3:
+            raise RuntimeError("No hay espacio en este equipo: el instalador de macOS ocupa {:.1f} GB. No se borró nada.".format(info["size"] / 1e9))
+        print("Descargando macOS {} ({}) desde Apple...".format(info["version"], info["build"]))
+        download.run()
+
+        # Read it completely before touching the USB: a damaged or unknown layout must not cost the user their data.
+        self._offline_progress(1)()
+        with open(info["path"], "rb") as package:
+            volume = offline_installer.installer_volume(offline_installer.images.file_window(package))
+            mac_size, needed = offline_installer.partition_size(volume), offline_installer.usb_size_needed(volume)
+        if disk["Size"] < needed:
+            raise RuntimeError("El USB es pequeño: hacen falta {:.1f} GB. Usa uno de 32 GB o más. No se borró nada.".format(needed / 1e9))
+
+        work_dir = self.u.get_temporary_dir()
+        try:
+            letter = self._run_offline_writer(disk, info["path"], mac_size, work_dir)
+            target = "{}:\\".format(letter)
+            self._offline_progress(4)()
+            shutil.copytree(efi_dir, os.path.join(target, "EFI"))
+            self.u.progress_bar("Preparando el USB de instalación sin conexión", OFFLINE_STEPS, len(OFFLINE_STEPS), done=True)
+            return target
+        finally:
+            shutil.rmtree(work_dir, ignore_errors=True)
+
+    def _run_offline_writer(self, disk, package, mac_size, work_dir):
+        """Formats and writes in one elevated process, so Windows asks for permission only once."""
+        status_path, job_path = os.path.join(work_dir, "status.json"), os.path.join(work_dir, "job.json")
+        with open(job_path, "w", encoding="utf-8") as f:
+            json.dump({"disk": disk, "package": package, "mac_size": mac_size, "status": status_path}, f)
+        quote = lambda text: text.replace("'", "''")
+        launcher = (
+            "$p = Start-Process -FilePath '{}' -Verb RunAs -PassThru -WindowStyle Hidden -ArgumentList '-I \"{}\" \"{}\"'; "
+            "$p.WaitForExit(); exit $p.ExitCode"
+        ).format(quote(sys.executable), quote(os.path.abspath(offline_installer.__file__)), quote(job_path))
+        process = subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", launcher],
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        reports = {"write": self._offline_progress(2), "verify": self._offline_progress(3)}
+        while process.poll() is None:
+            status = offline_installer.read_status(status_path) or {}
+            if status.get("stage") in reports:
+                reports[status["stage"]](status["done"], status["total"])
+            time.sleep(0.5)
+        output = process.stdout.read().decode("utf-8", "replace").strip()
+        status = {}
+        for _ in range(20):
+            status = offline_installer.read_status(status_path) or {}
+            if status.get("stage") in ("done", "error"):
+                break
+            time.sleep(0.25)
+        if status.get("stage") == "done":
+            return status["letter"]
+        if status.get("stage") == "error":
+            raise RuntimeError(status["message"])
+        if not status:
+            raise RuntimeError("No se concedió el permiso de administrador. No se borró nada. ({})".format(output))
+        raise RuntimeError("La escritura del USB se interrumpió. Vuelve a crear el USB.")
+
+    def choose_mode(self, macos_version, disk):
+        """'online', 'offline' or None to go back."""
+        if not offline_installer.supported(macos_version):
+            return "online"
+        while True:
+            self.u.head("Tipo de instalador")
+            print("")
+            print("1. En línea: descarga 1 GB ahora y el resto de macOS durante la instalación (necesita internet).")
+            print("2. Sin conexión: copia macOS completo al USB (12-19 GB, USB de 32 GB o más).")
+            print("B. Volver")
+            print("")
+            choice = self.u.request_input("Elige una opción: ").strip().lower()
+            if choice == "b":
+                return None
+            if choice == "1":
+                return "online"
+            if choice == "2":
+                return "offline"
+
     def create(self, efi_dir, macos_version, macos_name=None):
         macos_name = macos_name or macos_version
         if os.name != "nt":
@@ -418,10 +540,14 @@ class USBInstaller:
         disk = self.select_disk()
         if not disk:
             return False
+        mode = self.choose_mode(macos_version, disk)
+        if not mode:
+            return False
 
         self.u.head("Confirmar")
         print("")
-        print("Se descargará:  \033[1;96m{}\033[0m (recuperación oficial de Apple)".format(macos_name))
+        source = "instalador completo oficial de Apple" if mode == "offline" else "recuperación oficial de Apple"
+        print("Se descargará:  \033[1;96m{}\033[0m ({})".format(macos_name, source))
         print("Se copiará:     la EFI de {}".format(efi_dir))
         print("")
         print("\033[91mSe borrará TODO el contenido de este USB:\033[0m")
@@ -434,13 +560,15 @@ class USBInstaller:
             return self._fail("Cancelado. No se borró nada.")
 
         try:
-            target = self.write_installer(disk, efi_dir, macos_version)
+            write = self.write_offline_installer if mode == "offline" else self.write_installer
+            target = write(disk, efi_dir, macos_version)
         except Exception as e:
             return self._fail("Error: {}".format(e))
 
         print("")
         print("\033[92mUSB de instalación listo en {}\033[0m".format(target))
-        print("Arranca desde él (UEFI), elige la entrada de recuperación en OpenCore e instala macOS.")
+        entry = "\"Install macOS\"" if mode == "offline" else "de recuperación"
+        print("Arranca desde él (UEFI), elige la entrada {} en OpenCore e instala macOS.".format(entry))
         print("")
         self.u.request_input("Pulsa Enter para volver...")
         return True

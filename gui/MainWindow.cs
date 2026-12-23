@@ -46,6 +46,8 @@ public sealed partial class MainWindow : Window
     JsonArray? choices, disks, reportErrors;
     int? darwin, disk;
     string? usbChoice, usbTarget, usbMessage;
+    bool offline;            // full installer on the USB instead of Apple's recovery
+    JsonObject? offlineInfo; // its version and size, asked to Apple when the user picks that mode
     StackPanel? progressHost;
     readonly TextBox confirm = new() { Watermark = ConfirmWord, Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
 
@@ -164,7 +166,7 @@ public sealed partial class MainWindow : Window
     void Invalidate(int from)
     {
         for (var i = from; i < done.Length; i++) done[i] = false;
-        if (from <= 2) { darwin = null; summary = null; }
+        if (from <= 2) { darwin = null; summary = null; offline = false; offlineInfo = null; }
         if (from <= 4) efi = null;
         if (from <= 5) { usbChoice = null; usbMessage = null; }
         if (from <= 6) { usbTarget = null; confirm.Text = ""; }
@@ -635,7 +637,23 @@ public sealed partial class MainWindow : Window
                 Text("Sigue con el paso 7 para arrancar desde él e instalar macOS."));
             yield break;
         }
-        yield return Muted("Elige el pendrive. Solo aparecen discos USB de 4 GB o más que no son el disco del sistema.");
+        yield return Text("Tipo de instalador", 15, FontWeight.SemiBold);
+        yield return Choice("En línea", "Descarga 1 GB ahora y el resto de macOS durante la instalación. El equipo necesita internet al instalar. USB de 4 GB o más.",
+            !offline, async () => { offline = false; await Task.CompletedTask; });
+        if (darwin is >= 20 and <= 25)
+            yield return Choice("Sin conexión", "Copia macOS completo al USB. No necesita internet al instalar. USB de 32 GB o más.",
+                offline, async () =>
+                {
+                    offlineInfo ??= (await Call("offline_info"))?.AsObject();
+                    offline = offlineInfo is not null;
+                    confirm.Text = "";
+                });
+        if (offline && offlineInfo is not null)
+            yield return Muted((bool?)offlineInfo["downloaded"] == true
+                ? $"macOS {(string?)offlineInfo["version"]} ya está descargado en este equipo."
+                : $"Se descargará macOS {(string?)offlineInfo["version"]} ({(double?)offlineInfo["size_gb"]:0.0} GB). Si se corta, sigue donde quedó.");
+        yield return Text("Pendrive", 15, FontWeight.SemiBold);
+        yield return Muted("Solo aparecen discos USB de 4 GB o más que no son el disco del sistema.");
         if (disks is { Count: 0 })
             yield return Card(Text("No se encontró ningún USB. Conecta el pendrive en un puerto del equipo (no en un hub) y busca de nuevo."));
         foreach (var d in disks?.OfType<JsonObject>() ?? [])
@@ -652,10 +670,16 @@ public sealed partial class MainWindow : Window
 
         var selected = disks?.OfType<JsonObject>().FirstOrDefault(d => (int?)d["number"] == disk);
         if (selected is null) yield break;
+        if (offline && (double?)selected["size_gb"] < (double?)offlineInfo?["usb_gb"])
+        {
+            yield return Callout("Warning", Text($"Este USB es pequeño: el modo sin conexión necesita unos {(double?)offlineInfo?["usb_gb"]:0} GB. Usa uno de 32 GB o más.", brush: "WarningBrush"));
+            yield break;
+        }
         var create = Action("Crear USB", CreateUsb, primary: true, enabled: () => confirm.Text?.Trim() == ConfirmWord);
         yield return Callout("Danger",
             Text("Confirmar", 16, FontWeight.Bold, "DangerBrush"),
-            Text($"Se descargará la recuperación oficial de Apple de {(string?)summary?["macos"]}."),
+            Text(offline ? $"Se usará el instalador completo oficial de Apple de macOS {(string?)offlineInfo?["version"]}."
+                : $"Se descargará la recuperación oficial de Apple de {(string?)summary?["macos"]}."),
             Text("Se copiará la EFI generada en el paso 4."),
             Text($"Se borrará TODO el contenido de: Disco {disk} · {(string?)selected["name"]} ({(double?)selected["size_gb"]:0.0} GB)", weight: FontWeight.SemiBold, brush: "DangerBrush"),
             Muted("Windows pedirá permiso de administrador para formatear."),
@@ -663,13 +687,27 @@ public sealed partial class MainWindow : Window
             confirm,
             create);
         if (busy)
-            yield return Progress("Preparando el USB de instalación", ["Descargar la recuperación de Apple", "Formatear el USB en FAT32", "Copiar la recuperación", "Copiar la EFI"]);
+            yield return offline
+                ? Progress("Preparando el USB de instalación sin conexión", ["Descargar el instalador completo de Apple", "Preparar el USB", "Copiar el instalador de macOS", "Comprobar lo copiado", "Copiar la EFI"])
+                : Progress("Preparando el USB de instalación", ["Descargar la recuperación de Apple", "Formatear el USB en FAT32", "Copiar la recuperación", "Copiar la EFI"]);
+    }
+
+    /// <summary>A selectable row with a title and an explanation.</summary>
+    Button Choice(string title, string detail, bool selected, Func<Task> pick)
+    {
+        var item = Action("", pick);
+        item.Content = Stack(4, Text(title, 15, FontWeight.SemiBold), Muted(detail));
+        item.HorizontalAlignment = HorizontalAlignment.Stretch;
+        item.HorizontalContentAlignment = HorizontalAlignment.Left;
+        item.Padding = new Thickness(16, 12);
+        if (selected) { item.BorderThickness = new Thickness(2); item.Res(BorderBrushProperty, "AccentBrush"); }
+        return item;
     }
 
     async Task CreateUsb()
     {
         Render(); // progress card
-        var result = await Call("create_usb", new JsonObject { ["number"] = disk, ["confirm"] = confirm.Text?.Trim() });
+        var result = await Call("create_usb", new JsonObject { ["number"] = disk, ["confirm"] = confirm.Text?.Trim(), ["offline"] = offline });
         usbTarget = (string?)result?["target"];
         done[6] = true;
     }
@@ -681,10 +719,14 @@ public sealed partial class MainWindow : Window
         [
             "Revisa los ajustes de la BIOS del paso 4.",
             "Reinicia y abre el menú de arranque (en equipos HP, F9). Elige el USB.",
-            "En el menú de OpenCore elige la entrada del instalador. Si no aparece, pulsa la barra espaciadora.",
+            offline
+                ? "En el menú de OpenCore elige \"Install macOS…\". Se abre directamente el instalador, sin usar la Terminal. Si no aparece, pulsa la barra espaciadora."
+                : "En el menú de OpenCore elige la entrada del instalador. Si no aparece, pulsa la barra espaciadora.",
             "En la Utilidad de Discos, pulsa \"Mostrar todos los dispositivos\" y borra el disco de destino como APFS con esquema GUID.",
             "Instala macOS. En cada reinicio elige en OpenCore la entrada del instalador o del disco.",
-            "Si el instalador no tiene WiFi, usa un adaptador USB-Ethernet.",
+            offline
+                ? "No hace falta internet para instalar. Si el asistente final pide una red, elige configurarla más tarde."
+                : "Si el instalador no tiene WiFi, usa un adaptador USB-Ethernet.",
             "Si la versión necesita OCLP, aplica los root patches cuando termines de instalar.",
         ];
         yield return Card([.. items.Select((t, i) => new CheckBox { Content = new TextBlock { Text = $"{i + 1}.  {t}", TextWrapping = TextWrapping.Wrap } })]);

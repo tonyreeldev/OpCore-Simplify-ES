@@ -173,3 +173,6 @@ dist/
 
 # Claude Code memory (kept in OneDrive, not in the public repo)
 docs/claude-memory/
+
+# Full macOS installers downloaded for the offline USB
+Instaladores/
