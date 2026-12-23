@@ -501,6 +501,13 @@ rtw89WiFiIDs = [
     "10EC-895D"
 ]
 
+# Without channel contexts: AirPort_RTW89 cannot run AirDrop on them
+rtw89NoAWDLIDs = [
+    "10EC-B851",
+    "10EC-8852",
+    "10EC-A85A"
+]
+
 WirelessCardIDs = AtherosWiFiIDs + BroadcomWiFiIDs + \
     IntelWiFiIDs + rtw88WiFiIDs + rtw89WiFiIDs
 

@@ -4,6 +4,7 @@ from Scripts.datasets import kext_data
 from Scripts.datasets import os_data
 from Scripts.datasets import pci_data
 from Scripts.datasets import codec_layouts
+from Scripts import rtw89_awdl
 from Scripts import utils
 import copy
 import os
@@ -149,6 +150,9 @@ class KextMaestro:
 
         for kext in self.kexts:
             kext.checked = kext.required
+
+        self.kexts[kext_data.kext_index_by_name.get("AirPort_RTW89")].download_info = (
+            rtw89_awdl.DOWNLOAD if rtw89_awdl.is_needed(hardware_report) else {})
 
         selected_kexts = ["UTBDefault"]
 
@@ -607,6 +611,11 @@ class KextMaestro:
                     "RMISMBus",
                     "VoodooI2CHID"
                 ))
+
+        if self.kexts[kext_data.kext_index_by_name.get("AirPort_RTW89")].checked and rtw89_awdl.is_needed(hardware_report):
+            rtw89_awdl.patch_kext(os.path.join(
+                kexts_directory, "AirPort_RTW89.kext"))
+            unload_kext.append(rtw89_awdl.BRIDGE)
 
         kext_paths = self.utils.find_matching_paths(
             kexts_directory, extension_filter=".kext")

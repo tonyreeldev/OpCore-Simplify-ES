@@ -52,6 +52,7 @@ El `.exe` lleva dentro `payload.zip` (Python y el código). Al abrirse lo extrae
 | `apple_images.py` | Lee los formatos de Apple: xar, pbzx, cpio, UDIF (`.dmg`), HFS+ y BXDIFF50 |
 | `hfs_writer.py` | Escribe un volumen HFS+ de una pasada |
 | `picker_theme.py` | Lee la galería, descarga un tema y lo aplica a una EFI nueva o existente |
+| `rtw89_awdl.py` | Evita que AirPort_RTW89 bloquee macOS en las tarjetas sin AirDrop |
 | `wizard.py` | El asistente en consola |
 | Resto | Del proyecto original: compatibilidad, ACPI, kexts, SMBIOS y `config.plist` |
 
@@ -79,6 +80,18 @@ Trampas que ya costaron una prueba fallida:
 - El `Digest` del catálogo es solo el SHA-1 del índice del paquete, no del archivo.
 - El archivo de avance del proceso con permisos de administrador no puede estar en una carpeta de `mkdtemp`: la aplicación no podría leerlo.
 - `HideAuxiliary` debe ser `False` o el menú de OpenCore oculta el instalador.
+
+## Wi-Fi Realtek RTL8852AE y RTL8851BE
+
+AirPort_RTW89 (hasta la 0.8.5) crea la interfaz de AirDrop, `awdl0`, antes de comprobar si la tarjeta la admite. En estas dos no puede: la quita con el candado del Wi-Fi tomado y macOS se bloquea. Se nota en el arranque o el apagado, que no terminan, y en que no aparecen las memorias USB.
+
+`rtw89_awdl.py` lo evita solo en esas tarjetas:
+
+- Descarga la versión 0.8.0, que es la probada con el cambio.
+- Hace que `owlyRequestAWDLCreate` responda «no admitido» al entrar (6 bytes). Busca la función por su nombre y no toca nada si el código no es el esperado: en ese caso no se genera la EFI.
+- Deja fuera `OwlyAirLinkBridge`, que solo sirve para AirDrop.
+
+Cuando el autor lo corrija, este módulo se puede quitar.
 
 ## Seguridad que hay que conservar
 
