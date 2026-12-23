@@ -35,6 +35,7 @@ class OCPE:
         self.v = report_validator.ReportValidator()
         self.r = run.Run()
         self.usb = usb_installer.USBInstaller()
+        self.theme = picker_theme.DEFAULT
         self.result_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), "Results")
 
     def select_hardware_report(self):
@@ -244,7 +245,8 @@ class OCPE:
 
         self.u.progress_bar(title, steps, 3)
         self.co.genarate(hardware_report, disabled_devices, smbios_model, macos_version, needs_oclp, self.k.kexts, config_data)
-        picker_theme.install(self.o.fetcher, self.k.ock_files_dir, os.path.join(self.result_dir, "EFI", "OC"), config_data["Misc"]["Boot"])
+        self.theme_applied = picker_theme.install_or_keep(self.o.fetcher, self.theme, os.path.join(self.k.ock_files_dir, "Themes"),
+                                                          os.path.join(self.result_dir, "EFI", "OC"), config_data["Misc"]["Boot"])
         self.u.write_file(config_file, config_data)
 
         self.u.progress_bar(title, steps, 4)

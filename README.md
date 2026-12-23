@@ -29,7 +29,7 @@
 
 ## Aplicación para Windows (en español)
 
-`OpCoreSimplify.exe` es una sola aplicación que lleva Python dentro, así que no hace falta instalar nada. Te guía en siete pasos: reporte de hardware, versión de macOS, ajustes, EFI, mapa USB, pendrive de instalación y la instalación en sí. Descárgala de la página de releases. El código está en `gui/` y se compila con `powershell -ExecutionPolicy Bypass -File gui\build.ps1`.
+`OpCoreSimplify.exe` es una sola aplicación que lleva Python dentro, así que no hace falta instalar nada. Te guía en siete pasos: reporte de hardware, versión de macOS, ajustes, EFI, mapa USB, pendrive de instalación y la instalación en sí. Descárgala de la página de releases. En el paso «Generar EFI» puedes elegir el tema del menú de arranque viendo una vista previa; en la bienvenida, cambiar el de una EFI o un USB que ya tengas. El código está en `gui/` y se compila con `powershell -ExecutionPolicy Bypass -File gui\build.ps1`.
 
 El pendrive de instalación se puede crear de dos formas:
 
@@ -161,7 +161,7 @@ Distributed under the BSD 3-Clause License. See `LICENSE` for more information.
 
 - [OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) and [kexts](https://github.com/lzhoang2801/OpCore-Simplify/blob/main/Scripts/datasets/kext_data.py) – The backbone of this project.
 - [SSDTTime](https://github.com/corpnewt/SSDTTime) – SSDT patching utilities.
-- [Flavours-MyDisk](https://github.com/chris1111/My-Simple-OC-Themes) by chris1111 – Default boot picker theme, downloaded from its author when the EFI is built.
+- [Flavours-MyDisk](https://github.com/chris1111/My-Simple-OC-Themes) and the rest of the gallery by chris1111 – Boot picker themes, downloaded from their author when they are used.
 
 ## 📞 **Contact**
 

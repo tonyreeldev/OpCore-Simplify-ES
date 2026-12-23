@@ -48,6 +48,8 @@ public sealed partial class MainWindow : Window
     string? usbChoice, usbTarget, usbMessage;
     bool offline;            // full installer on the USB instead of Apple's recovery
     JsonObject? offlineInfo; // its version and size, asked to Apple when the user picks that mode
+    JsonObject? theme;       // boot picker theme of the EFI
+    string? themeMessage;    // result of changing the theme of another EFI
     StackPanel? progressHost;
     readonly TextBox confirm = new() { Watermark = ConfirmWord, Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
 
@@ -182,6 +184,7 @@ public sealed partial class MainWindow : Window
         Render();
         // Pages that show live data load it on entry.
         if (step == 1 && existingReport is null) _ = Run(async () => existingReport = (await Call("report_summary"))?.AsObject());
+        if (step == 4 && theme is null) _ = Run(async () => theme = (await Call("current_theme"))?.AsObject());
         if (step == 5) _ = Run(async () => usbMap = (await Call("usb_map_status"))?.AsObject());
         if (step == 6 && !done[6]) _ = Run(async () => disks = (await Call("list_disks"))?.AsArray());
     }
@@ -295,7 +298,43 @@ public sealed partial class MainWindow : Window
              Text("•  Windows 10 u 11"), Text("•  Conexión a internet"), Text("•  Un pendrive de 16 GB o más")),
         Callout("Warning", Text("Antes de empezar", 15, FontWeight.SemiBold, "WarningBrush"),
              Text("Crear el USB borra todo el pendrive. Instalar macOS puede borrar un disco del equipo.")),
+        Card(Text("¿Ya tienes una EFI?", 15, FontWeight.SemiBold),
+             Muted("Cambia solo el tema del menú de arranque de una EFI o un USB de OpenCore. No borra ni regenera nada más."),
+             Action("Cambiar el tema de una EFI…", ChangeOtherTheme)),
+        .. themeMessage is null ? Array.Empty<Control>() : [Callout("Success", Text(themeMessage, brush: "SuccessBrush"))],
     ];
+
+    async Task ChangeOtherTheme()
+    {
+        themeMessage = null;
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Elige la carpeta EFI o la unidad que la contiene" });
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder) return;
+        await Call("check_efi", new JsonObject { ["folder"] = folder });
+        if (await PickTheme(null) is not { } chosen) return;
+        var result = await Call("change_theme", new JsonObject { ["theme"] = chosen, ["folder"] = folder });
+        themeMessage = $"Tema {(string?)chosen["name"]} aplicado en {(string?)result?["oc_dir"]}.";
+    }
+
+    async Task<JsonObject?> PickTheme(string? current)
+    {
+        var gallery = (await Call("theme_gallery"))!.AsObject();
+        return await new ThemeGallery(gallery["themes"]!.AsArray(), (string)gallery["cache"]!, current).ShowDialog<JsonObject?>(this);
+    }
+
+    Control ThemeCard()
+    {
+        var name = (string?)theme?["name"] ?? "";
+        var preview = new Image { Height = 150, HorizontalAlignment = HorizontalAlignment.Left };
+        if (theme is not null) _ = ThemeGallery.LoadPreview(preview, (string)theme["image"]!, (string)theme["cache"]!, 480);
+        return Card(Text("Tema del menú de arranque", 15, FontWeight.SemiBold), preview, Muted(name),
+            Action("Elegir otro tema…", async () =>
+            {
+                if (await PickTheme(name) is not { } chosen) return;
+                theme = (await Call("set_theme", new JsonObject { ["theme"] = chosen }))?.AsObject();
+                if (efi is not null) efi["theme_applied"] = true;
+                Invalidate(6); // a USB made before has the previous theme
+            }));
+    }
 
     IEnumerable<Control> ReportPage()
     {
@@ -442,6 +481,7 @@ public sealed partial class MainWindow : Window
             Field("macOS", $"{(string?)summary["macos"]}{((bool?)summary["needs_oclp"] == true ? " (con OCLP)" : "")}"),
             Field("Modelo de Mac", (string?)summary["smbios"] ?? "", mono: true),
             Field("Sin soporte", disabled.Count > 0 ? string.Join("; ", disabled) : "ninguno"));
+        yield return ThemeCard();
         yield return Action(efi is null ? "Generar EFI" : "Volver a generar", BuildEfi, primary: efi is null);
         if (busy && efi is null)
             yield return Progress("Descargando OpenCore y los kexts y generando la EFI", EfiSteps.Values);
@@ -450,6 +490,8 @@ public sealed partial class MainWindow : Window
             var path = (string?)efi["efi_dir"] ?? "";
             yield return Callout("Success", Text("EFI creada", 15, FontWeight.SemiBold, "SuccessBrush"), Text(path, mono: true),
                 Ui.Button("Abrir carpeta", () => OpenFolder(path)));
+            if ((bool?)efi["theme_applied"] == false)
+                yield return Callout("Warning", Text("No se pudo descargar el tema. La EFI usa el tema normal de OpenCore; puedes elegir otro arriba.", brush: "WarningBrush"));
             var bios = efi["bios"]?.AsArray().Select(b => (string?)b ?? "").ToList() ?? [];
             if (bios.Count > 0)
                 yield return Callout("Warning", [Text("Ajustes necesarios en la BIOS", 15, FontWeight.SemiBold, "WarningBrush"),

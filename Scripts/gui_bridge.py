@@ -20,6 +20,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from Scripts import offline_installer
+from Scripts import picker_theme
 from Scripts import usb_installer
 from Scripts import utils
 from Scripts import wizard
@@ -198,7 +199,31 @@ class Bridge:
         app.build_opencore_efi(st["customized"], st["disabled"], st["smbios_model"], st["macos_version"], st["needs_oclp"])
         st["efi_dir"] = os.path.join(app.result_dir, "EFI")
         bios = app.check_bios_requirements(st["hardware_report"], st["customized"])
-        return {"efi_dir": st["efi_dir"], "bios": [wizard.BIOS_ES.get(r, r) for r in bios]}
+        return {"efi_dir": st["efi_dir"], "theme_applied": app.theme_applied, "bios": [wizard.BIOS_ES.get(r, r) for r in bios]}
+
+    def theme_gallery(self):
+        return {"themes": picker_theme.gallery(self.get_app().o.fetcher), "cache": os.path.join(self._themes_dir(), "Previews")}
+
+    def _themes_dir(self):
+        return os.path.join(self.get_app().k.ock_files_dir, "Themes")
+
+    def current_theme(self):
+        return dict(self.get_app().theme, cache=os.path.join(self._themes_dir(), "Previews"))
+
+    def set_theme(self, theme):
+        """Theme for the EFI of this session; if it is already built, it changes there too."""
+        app = self.get_app()
+        if self.state.get("efi_dir"):
+            picker_theme.change(app.o.fetcher, theme, self._themes_dir(), self.state["efi_dir"])
+        app.theme = theme
+        return self.current_theme()
+
+    def check_efi(self, folder):
+        return {"oc_dir": picker_theme.find_oc(folder)}
+
+    def change_theme(self, theme, folder):
+        """Theme of any other EFI, such as the one of a USB made before."""
+        return {"oc_dir": picker_theme.change(self.get_app().o.fetcher, theme, self._themes_dir(), folder)}
 
     def usb_map_status(self):
         usb = self.get_app().usb
@@ -272,7 +297,7 @@ class Bridge:
 
 COMMANDS = {"report_summary", "load_report", "export_report", "select_macos", "customize", "build_efi",
             "usb_map_status", "prepare_usbtoolbox", "finish_usbtoolbox", "apply_usb_map", "list_disks", "offline_info",
-            "create_usb"}
+            "create_usb", "theme_gallery", "current_theme", "set_theme", "check_efi", "change_theme"}
 
 
 def main():
