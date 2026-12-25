@@ -3,6 +3,7 @@ import plistlib
 import tempfile
 import unittest
 
+from Scripts import disks_windows as windows
 from Scripts import usb_installer as ui
 
 GB = 1024 ** 3
@@ -22,15 +23,15 @@ class USBInstallerLogic(unittest.TestCase):
             {"Number": 3, "BusType": "USB", "Size": 2 * GB, "IsBoot": False, "IsSystem": False},  # too small
             {"Number": 4, "BusType": "SATA", "Size": 500 * GB, "IsBoot": False, "IsSystem": False},
         ]
-        self.assertEqual([d["Number"] for d in ui.usable_disks(disks)], [1])
+        self.assertEqual([d["Number"] for d in windows.usable_disks(disks)], [1])
 
     def test_single_disk_json_object_and_empty(self):
         one = {"Number": 5, "BusType": "USB", "Size": 16 * GB, "IsBoot": False, "IsSystem": False}
-        self.assertEqual(ui.usable_disks(one), [one])
-        self.assertEqual(ui.usable_disks(None), [])
+        self.assertEqual(windows.usable_disks(one), [one])
+        self.assertEqual(windows.usable_disks(None), [])
 
     def test_format_script_guards_the_exact_disk(self):
-        script = ui.format_script({"Number": 3, "Size": 32 * GB, "SerialNumber": " AB'12 "})
+        script = windows.format_script({"Number": 3, "Size": 32 * GB, "SerialNumber": " AB'12 "})
         guard = script.splitlines()[2]
         self.assertIn("-ne 'USB'", guard)
         self.assertIn("$d.IsSystem", guard)
@@ -96,9 +97,9 @@ class USBInstallerLogic(unittest.TestCase):
         self.assertEqual(ui.map_port_counts(plist), {"XHC0": 2, "XHC1": 0})
 
     def test_parse_drive_letter(self):
-        self.assertEqual(ui.parse_drive_letter("\r\ne\r\n"), "E")
-        self.assertIsNone(ui.parse_drive_letter(""))
-        self.assertIsNone(ui.parse_drive_letter("Error: something"))
+        self.assertEqual(windows.parse_drive_letter("\r\ne\r\n"), "E")
+        self.assertIsNone(windows.parse_drive_letter(""))
+        self.assertIsNone(windows.parse_drive_letter("Error: something"))
 
 
 if __name__ == "__main__":

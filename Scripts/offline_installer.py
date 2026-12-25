@@ -1,4 +1,4 @@
-"""Full, offline macOS installer USB made from Windows, laid out as Apple's createinstallmedia does.
+"""Full, offline macOS installer USB made from Windows or macOS, laid out as Apple's createinstallmedia does.
 
 InstallAssistant.pkg (12-18 GB, from Apple's catalog) holds everything. The USB gets a FAT32 partition for the
 OpenCore EFI and an HFS+ one that OpenCore boots straight into the installer: no recovery, network or Terminal.
@@ -29,18 +29,22 @@ from Scripts import apple_images as images
 from Scripts import hfs_writer
 from Scripts import resource_fetcher
 
+if sys.platform == "darwin":
+    from Scripts import disks_mac as disks
+else:
+    from Scripts import disks_windows as disks
+
 CATALOG_URL = ("https://swscan.apple.com/content/catalogs/others/index-26-15-14-13-12-10.16-10.15-10.14-10.13-10.12-"
                "10.11-10.10-10.9-mountainlion-lion-snowleopard-leopard.merged-1.sucatalog.gz")
 FIRST_DARWIN, LAST_DARWIN = 20, 25  # Big Sur to Tahoe: the versions with InstallAssistant.pkg and Intel support
 MIB = 1024 ** 2
 THREADS = 6
 ATTEMPTS = 8
-EFI_PARTITION = 2048 * MIB
+EFI_PARTITION = disks.EFI_PARTITION
 SPARE = 512 * MIB  # room the installer may want for its own files
 SLACK = 64 * MIB  # partition tables and alignment
 ASSETS = "com_apple_MobileAsset_MacSoftwareUpdate/"
 CORE = "System/Library/CoreServices/"
-APPLE_HFS = "{48465300-0000-11AA-AA11-00306543ECAC}"
 
 
 def supported(macos_version):
@@ -381,27 +385,12 @@ def write_partition(package_path, target, offset, size, progress):
             disk = HashingDisk(raw, offset, size)
             volume.write(disk, size, lambda done, total: progress("write", done, total))
             os.fsync(raw.fileno())
-        with open(target, "rb", buffering=0) as raw:  # a new handle, so the check does not use our own buffers
+            if not disks.REOPEN_TO_VERIFY:
+                disk.verify(lambda done, total: progress("verify", done, total))
+                return
+        with open(target, "rb", buffering=0) as raw:
             disk.f = raw
             disk.verify(lambda done, total: progress("verify", done, total))
-
-
-def partition_script(disk, mac_size):
-    """PowerShell that erases exactly this USB and prints {letter, offset, size} as JSON."""
-    from Scripts import usb_installer
-    number = int(disk["Number"])
-    return "\n".join(usb_installer.guard_lines(disk) + [
-        "if ((Get-Disk -Number {0}).PartitionStyle -eq 'RAW') {{ Initialize-Disk -Number {0} -PartitionStyle GPT }}".format(number),
-        # Clearing a pendrive often leaves it as an empty MBR disk; the installer needs GPT.
-        "if ((Get-Disk -Number {0}).PartitionStyle -ne 'GPT') {{ Set-Disk -Number {0} -PartitionStyle GPT }}".format(number),
-        "if ((Get-Disk -Number {}).PartitionStyle -ne 'GPT') {{ throw 'Windows no pudo preparar el USB en formato GPT.' }}".format(number),
-        "Get-Partition -DiskNumber {0} -ErrorAction SilentlyContinue | Remove-Partition -Confirm:$false".format(number),
-        "$p = New-Partition -DiskNumber {} -Size {} -AssignDriveLetter".format(number, EFI_PARTITION),
-        "$null = Format-Volume -Partition $p -FileSystem FAT32 -NewFileSystemLabel 'OPENCORE' -Confirm:$false",
-        "$m = New-Partition -DiskNumber {} -Size {} -GptType '{}'".format(number, int(mac_size), APPLE_HFS),
-        "$l = (Get-Partition -DiskNumber {} -PartitionNumber $p.PartitionNumber).DriveLetter".format(number),
-        "@{ letter = \"$l\"; offset = $m.Offset; size = $m.Size } | ConvertTo-Json -Compress",
-    ])
 
 
 class StatusFile:
@@ -437,20 +426,11 @@ def main(job_path):
         job = json.load(f)
     status = StatusFile(job["status"])
     try:
-        from Scripts import run
         status.write(stage="format")
-        out, err, code = run.Run().run({"args": [
-            "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
-            partition_script(job["disk"], job["mac_size"])]})
-        if code != 0:
-            raise RuntimeError("Falló el formateo: {}".format((err or out or "código {}".format(code)).strip()))
-        made = json.loads(out.strip().splitlines()[-1])
-        if int(made["size"]) < job["mac_size"]:
-            raise RuntimeError("Windows creó una partición más pequeña de lo pedido.")
-        write_partition(job["package"], r"\\.\PhysicalDrive{}".format(int(job["disk"]["Number"])), int(made["offset"]),
-                        int(job["mac_size"]), lambda stage, done, total: status.write(
-                            force=done == total, stage=stage, done=done, total=total))
-        status.write(stage="done", letter=made["letter"])
+        made = disks.prepare_offline(job["disk"], int(job["mac_size"]))
+        write_partition(job["package"], made["device"], made["offset"], made["size"], lambda stage, done, total: status.write(
+            force=done == total, stage=stage, done=done, total=total))
+        status.write(stage="done", efi=made["efi"])
         return 0
     except BaseException as e:
         status.write(stage="error", message=str(e) or type(e).__name__)

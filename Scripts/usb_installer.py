@@ -1,17 +1,20 @@
 from Scripts import integrity_checker
 from Scripts import offline_installer
 from Scripts import resource_fetcher
-from Scripts import run
 from Scripts import utils
 import datetime
 import json
 import os
 import plistlib
-import re
 import shutil
 import subprocess
 import sys
 import time
+
+if sys.platform == "darwin":
+    from Scripts import disks_mac as disks
+else:
+    from Scripts import disks_windows as disks
 
 # Pinned to an OpenCorePkg release; the hash is checked before every run.
 MACRECOVERY_URL = "https://raw.githubusercontent.com/acidanthera/OpenCorePkg/1.0.8/Utilities/macrecovery/macrecovery.py"
@@ -35,7 +38,6 @@ USBTOOLBOX_URL = "https://github.com/USBToolBox/tool/releases/download/0.2/Windo
 USBTOOLBOX_SHA256 = "715532b242b65be1a93759c67efe9b7987c99e505cd790d4aa9bbca551493177"
 MAX_PORTS = 15
 
-MIN_DISK_SIZE = 4 * 1024 ** 3
 CONFIRM_WORD = "BORRAR"
 INSTALL_STEPS = [
     "Descargar la recuperación de Apple",
@@ -58,50 +60,6 @@ def recovery_args(macos_version):
         return None
     board_id, mlb, extra = board
     return ["-b", board_id, "-m", mlb] + extra
-
-
-def usable_disks(disks):
-    # ConvertTo-Json gives a dict for one disk, a list for several, nothing for none.
-    if isinstance(disks, dict):
-        disks = [disks]
-    return [
-        d for d in disks or []
-        if d.get("BusType") == "USB" and not d.get("IsBoot") and not d.get("IsSystem")
-        and (d.get("Size") or 0) >= MIN_DISK_SIZE
-    ]
-
-
-def guard_lines(disk):
-    """Checks the disk is still the chosen one and wipes it."""
-    number = int(disk["Number"])
-    size = int(disk["Size"])
-    serial = str(disk.get("SerialNumber") or "").strip().replace("'", "''")
-    # The guard re-reads the disk right before erasing: if it was swapped or renumbered, nothing is touched.
-    return [
-        "$ErrorActionPreference = 'Stop'",
-        "$d = Get-Disk -Number {}".format(number),
-        "if ($d.BusType -ne 'USB' -or $d.IsBoot -or $d.IsSystem -or $d.Size -ne {} -or \"$($d.SerialNumber)\".Trim() -ne '{}') {{ throw 'The selected disk changed. Nothing was erased.' }}".format(size, serial),
-        "if ($d.IsReadOnly) { throw 'The disk is read-only.' }",
-        "if ($d.IsOffline) {{ Set-Disk -Number {} -IsOffline $false }}".format(number),
-        "if ($d.PartitionStyle -ne 'RAW') {{ Clear-Disk -Number {} -RemoveData -RemoveOEM -Confirm:$false }}".format(number),
-    ]
-
-
-def format_script(disk):
-    number = int(disk["Number"])
-    return "\n".join(guard_lines(disk) + [
-        "Initialize-Disk -Number {} -PartitionStyle GPT".format(number),
-        # FAT32 volumes over 32 GB cannot be created by Windows; 16 GB is plenty for EFI + recovery.
-        "$size = [Math]::Min(16GB, (Get-Disk -Number {}).LargestFreeExtent)".format(number),
-        "$p = New-Partition -DiskNumber {} -Size $size -AssignDriveLetter".format(number),
-        "$null = Format-Volume -Partition $p -FileSystem FAT32 -NewFileSystemLabel 'OPENCORE' -Confirm:$false",
-        "(Get-Partition -DiskNumber {} -PartitionNumber $p.PartitionNumber).DriveLetter".format(number),
-    ])
-
-
-def parse_drive_letter(output):
-    match = re.search(r"^\s*([A-Za-z])\s*$", output or "", re.MULTILINE)
-    return match.group(1).upper() if match else None
 
 
 def map_port_counts(info_plist):
@@ -148,26 +106,9 @@ def install_usb_map(efi_dir, map_kext):
         plistlib.dump(config, f)
 
 
-def elevated_wrapper(script, out_file, err_file):
-    """Wrap a script so an elevated (UAC) PowerShell writes its result to files we can read back."""
-    q = lambda path: path.replace("'", "''")
-    return "\n".join([
-        "try {",
-        "  $r = & {",
-        script,
-        "  }",
-        "  $r | Out-File -Encoding ascii '{}'".format(q(out_file)),
-        "} catch {",
-        "  $_ | Out-File -Encoding utf8 '{}'".format(q(err_file)),
-        "  exit 1",
-        "}",
-    ])
-
-
 class USBInstaller:
     def __init__(self):
         self.u = utils.Utils()
-        self.r = run.Run()
         self.fetcher = resource_fetcher.ResourceFetcher()
         self.integrity = integrity_checker.IntegrityChecker()
         root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -212,6 +153,8 @@ class USBInstaller:
 
     def launch_usbtoolbox(self):
         """Opens USBToolBox in its own console and waits for it; True if it wrote a new UTBMap.kext."""
+        if sys.platform != "win32":
+            raise RuntimeError("USBToolBox solo funciona en Windows, en el equipo donde se instalará macOS.")
         if not self.ensure_usbtoolbox():
             raise RuntimeError("No se pudo descargar una copia verificada de USBToolBox.")
         started = datetime.datetime.now().timestamp()
@@ -281,16 +224,6 @@ class USBInstaller:
             self.u.request_input("Pulsa Enter para continuar...")
             return True
 
-    def _powershell(self, script):
-        return self.r.run({"args": ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script]})
-
-    def _is_admin(self):
-        import ctypes
-        try:
-            return bool(ctypes.windll.shell32.IsUserAnAdmin())
-        except Exception:
-            return False
-
     def _fail(self, message):
         print("")
         print("\033[91m{}\033[0m".format(message))
@@ -298,73 +231,21 @@ class USBInstaller:
         self.u.request_input("Pulsa Enter para volver...")
         return False
 
-    def _format(self, disk, work_dir):
-        """Returns (drive_letter, error). Asks for UAC only if this process is not already elevated."""
-        script = format_script(disk)
-        if self._is_admin():
-            out, err, code = self._powershell(script)
-            return (parse_drive_letter(out), None) if code == 0 else (None, err.strip() or out.strip())
-
-        out_file = os.path.join(work_dir, "format_out.txt")
-        err_file = os.path.join(work_dir, "format_err.txt")
-        ps1 = os.path.join(work_dir, "format_usb.ps1")
-        with open(ps1, "w", encoding="utf-8-sig") as f:
-            f.write(elevated_wrapper(script, out_file, err_file))
-        launcher = (
-            "$p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden "
-            "-ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File \"{}\"'); exit $p.ExitCode"
-        ).format(ps1.replace("'", "''"))
-        _, err, code = self._powershell(launcher)
-        if not os.path.exists(out_file) and not os.path.exists(err_file):
-            # Start-Process fails before running anything when the UAC prompt is declined.
-            return None, "No se concedió el permiso de administrador. No se borró nada. ({})".format(err.strip())
-        if code != 0 or os.path.exists(err_file):
-            detail = self._read_when_unlocked(err_file)
-            if not detail and not any(d["Number"] == disk["Number"] for d in self.list_disks()):
-                detail = "el USB desapareció durante el formateo (¿se desconectó?). Reconéctalo en un puerto del equipo, no en un hub."
-            return None, detail or "código {}".format(code)
-        # Don't read out_file: antivirus scans of the freshly written file made it unreadable (Errno 13).
-        # The guarded script succeeded, so the disk's lettered partition is the one just formatted.
-        out, err, code = self._powershell(
-            "(Get-Partition -DiskNumber {} | Where-Object DriveLetter | Select-Object -First 1).DriveLetter".format(int(disk["Number"]))
-        )
-        return parse_drive_letter(out), None if code == 0 else err.strip()
-
-    def _read_when_unlocked(self, path, attempts=40):
-        for _ in range(attempts):
-            try:
-                with open(path, encoding="utf-8-sig", errors="replace") as f:
-                    return f.read().strip()
-            except PermissionError:
-                time.sleep(0.5)  # file still held by an antivirus scan
-            except FileNotFoundError:
-                return None
-        return None
-
     def list_disks(self):
-        out, err, code = self._powershell(
-            "Get-Disk | Select-Object Number, FriendlyName, SerialNumber, Size, BusType, IsBoot, IsSystem | ConvertTo-Json -Compress"
-        )
-        if code != 0:
-            raise RuntimeError(err.strip() or "Get-Disk failed.")
-        disks = json.loads(out) if out.strip() else []
-        # BusType comes back as text in Windows PowerShell 5.1 Select-Object output; normalize just in case.
-        for d in disks if isinstance(disks, list) else [disks]:
-            d["BusType"] = str(d.get("BusType"))
-        return usable_disks(disks)
+        return disks.list_disks()
 
     def select_disk(self):
         while True:
             self.u.head("Elegir USB")
             print("")
-            disks = self.list_disks()
-            if not disks:
+            found = self.list_disks()
+            if not found:
                 print("No se encontró ningún USB de al menos 4 GB. Conéctalo y pulsa Enter.")
                 print("")
                 if self.u.request_input("Pulsa Enter para buscar de nuevo o Q para volver: ").lower() == "q":
                     return None
                 continue
-            for index, d in enumerate(disks, 1):
+            for index, d in enumerate(found, 1):
                 print("{}. Disco {} - {} ({:.1f} GB)".format(index, d["Number"], d.get("FriendlyName") or "USB", d["Size"] / 1024 ** 3))
             print("")
             print("Q. Volver")
@@ -372,8 +253,8 @@ class USBInstaller:
             choice = self.u.request_input("Elige el USB que se va a BORRAR: ")
             if choice.lower() == "q":
                 return None
-            if choice.isdigit() and 1 <= int(choice) <= len(disks):
-                return disks[int(choice) - 1]
+            if choice.isdigit() and 1 <= int(choice) <= len(found):
+                return found[int(choice) - 1]
 
     def ensure_macrecovery(self):
         if self.integrity.get_sha256(self.macrecovery_path) == MACRECOVERY_SHA256:
@@ -405,10 +286,9 @@ class USBInstaller:
 
             self.u.progress_bar(title, INSTALL_STEPS, 1)
             print("Formateando el disco {} en FAT32 (GPT)...".format(disk["Number"]))
-            letter, error = self._format(disk, work_dir)
-            if not letter:
-                raise RuntimeError("Falló el formateo: {}".format(error or "no se obtuvo la letra de unidad"))
-            target = "{}:\\".format(letter)
+            target, error = disks.format_usb(disk, work_dir)
+            if not target:
+                raise RuntimeError("Falló el formateo: {}".format(error))
 
             self.u.progress_bar(title, INSTALL_STEPS, 2)
             shutil.copytree(recovery_dir, os.path.join(target, "com.apple.recovery.boot"))
@@ -458,14 +338,13 @@ class USBInstaller:
         self._offline_progress(1)()
         with open(info["path"], "rb") as package:
             volume = offline_installer.installer_volume(offline_installer.images.file_window(package))
-            mac_size, needed = offline_installer.partition_size(volume), offline_installer.usb_size_needed(volume)
+            mac_size, needed = offline_installer.partition_size(volume), offline_installer.usb_size_needed(volume) + disks.EXTRA_SPACE
         if disk["Size"] < needed:
             raise RuntimeError("El USB es pequeño: hacen falta {:.1f} GB. Usa uno de 32 GB o más. No se borró nada.".format(needed / 1e9))
 
         work_dir = self.u.get_temporary_dir()
         try:
-            letter = self._run_offline_writer(disk, info["path"], mac_size, work_dir)
-            target = "{}:\\".format(letter)
+            target = disks.efi_folder(self._run_offline_writer(disk, info["path"], mac_size, work_dir))
             self._offline_progress(4)()
             shutil.copytree(efi_dir, os.path.join(target, "EFI"))
             self.u.progress_bar("Preparando el USB de instalación sin conexión", OFFLINE_STEPS, len(OFFLINE_STEPS), done=True)
@@ -474,7 +353,7 @@ class USBInstaller:
             shutil.rmtree(work_dir, ignore_errors=True)
 
     def _run_offline_writer(self, disk, package, mac_size, work_dir):
-        """Formats and writes in one elevated process, so Windows asks for permission only once."""
+        """Formats and writes in one elevated process, so the system asks for permission only once."""
         job_path = os.path.join(work_dir, "job.json")
         # Not in work_dir: mkdtemp only lets a file's owner read it, and the owner of what the elevated process
         # writes is Administrators, so its progress and result were unreadable from here.
@@ -483,13 +362,7 @@ class USBInstaller:
             os.remove(status_path)
         with open(job_path, "w", encoding="utf-8") as f:
             json.dump({"disk": disk, "package": package, "mac_size": mac_size, "status": status_path}, f)
-        quote = lambda text: text.replace("'", "''")
-        launcher = (
-            "$p = Start-Process -FilePath '{}' -Verb RunAs -PassThru -WindowStyle Hidden -ArgumentList '-I \"{}\" \"{}\"'; "
-            "$p.WaitForExit(); exit $p.ExitCode"
-        ).format(quote(sys.executable), quote(os.path.abspath(offline_installer.__file__)), quote(job_path))
-        process = subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", launcher],
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        process = disks.start_elevated(os.path.abspath(offline_installer.__file__), job_path)
         reports = {"write": self._offline_progress(2), "verify": self._offline_progress(3)}
         while process.poll() is None:
             status = offline_installer.read_status(status_path) or {}
@@ -504,7 +377,7 @@ class USBInstaller:
                 break
             time.sleep(0.25)
         if status.get("stage") == "done":
-            return status["letter"]
+            return status["efi"]
         if status.get("stage") == "error":
             raise RuntimeError(status["message"])
         if not status:
@@ -532,8 +405,8 @@ class USBInstaller:
 
     def create(self, efi_dir, macos_version, macos_name=None):
         macos_name = macos_name or macos_version
-        if os.name != "nt":
-            return self._fail("Preparar el USB solo está disponible en Windows.")
+        if sys.platform not in ("win32", "darwin"):
+            return self._fail("Preparar el USB solo está disponible en Windows y macOS.")
         if not os.path.isdir(efi_dir):
             return self._fail("No hay EFI en {}. Genera primero la EFI.".format(efi_dir))
         if not recovery_args(macos_version):
@@ -558,8 +431,8 @@ class USBInstaller:
         print("\033[91mSe borrará TODO el contenido de este USB:\033[0m")
         print("  Disco {} - {} ({:.1f} GB)".format(disk["Number"], disk.get("FriendlyName") or "USB", disk["Size"] / 1024 ** 3))
         print("")
-        if not self._is_admin():
-            print("Windows pedirá permiso de administrador (UAC) para formatear.")
+        if not disks.is_admin():
+            print(disks.ADMIN_NOTICE)
             print("")
         if self.u.request_input("Escribe {} para continuar: ".format(CONFIRM_WORD)).strip() != CONFIRM_WORD:
             return self._fail("Cancelado. No se borró nada.")

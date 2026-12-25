@@ -1,5 +1,6 @@
 import unittest
 
+from Scripts import disks_windows
 from Scripts import usb_installer as ui
 from Scripts import wizard
 
@@ -21,7 +22,7 @@ class WizardLogic(unittest.TestCase):
         self.assertFalse(any(c["oclp"] for c in choices))
 
     def test_elevated_wrapper_quotes_paths(self):
-        script = ui.elevated_wrapper("Get-Disk", "C:/Users/Tony Reel/o'ut.txt", "C:/e.txt")
+        script = disks_windows.elevated_wrapper("Get-Disk", "C:/Users/Tony Reel/o'ut.txt", "C:/e.txt")
         self.assertIn("'C:/Users/Tony Reel/o''ut.txt'", script)
         self.assertIn("exit 1", script)
         self.assertLess(script.index("Get-Disk"), script.index("Out-File"))

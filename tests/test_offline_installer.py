@@ -9,6 +9,7 @@ import unittest
 import zipfile
 import zlib
 
+from Scripts import disks_windows as windows
 from Scripts import offline_installer as offline
 from Scripts import usb_installer as ui
 
@@ -164,12 +165,12 @@ class OfflineInstallerTest(unittest.TestCase):
         self.assertEqual([list(i["Manifest"]) for i in kept], [["x86,EfiBoot"]])
 
     def test_partition_script_guards_before_erasing(self):
-        script = offline.partition_script({"Number": 3, "Size": 64 * GB, "SerialNumber": "AB'12"}, 20 * GB)
+        script = windows.partition_script({"Number": 3, "Size": 64 * GB, "SerialNumber": "AB'12"}, 20 * GB)
         guard = script.index("throw 'The selected disk changed")
         for destructive in ("Clear-Disk", "Set-Disk -Number 3 -PartitionStyle", "Remove-Partition", "New-Partition", "Format-Volume"):
             self.assertLess(guard, script.index(destructive))
         self.assertIn("'AB''12'", script)
-        self.assertIn(offline.APPLE_HFS, script)
+        self.assertIn(windows.APPLE_HFS, script)
 
     def test_disk_writer_stays_inside_and_detects_corruption(self):
         backing = io.BytesIO(bytes(40_000))

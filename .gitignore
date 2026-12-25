@@ -179,3 +179,7 @@ Instaladores/
 
 # Boot picker theme: no license, downloaded from its author
 Flavours-MyDisk*
+
+# iasl que dsdt.py descarga en macOS y Linux
+Scripts/iasl-stable
+Scripts/iasl-legacy

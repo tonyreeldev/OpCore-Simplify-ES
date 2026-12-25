@@ -36,7 +36,7 @@ public sealed class Backend : IDisposable
                 dir = dir.Parent;
             if (dir is null)
                 throw new BackendException("No se encontró el código de OpCore Simplify. Usa el .exe que genera gui/build.ps1.");
-            return ("python", dir.FullName);
+            return (OperatingSystem.IsWindows() ? "python" : "python3", dir.FullName);
         }
 
         // Results/, SysReport/, USBMap/ and OCK_Files/ live next to the code, so they survive new versions of the .exe.

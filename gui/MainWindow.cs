@@ -284,7 +284,9 @@ public sealed partial class MainWindow : Window
                 : Muted("○  " + steps[i]));
     }
 
-    static void OpenFolder(string path) => Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+    static void OpenFolder(string path) => Process.Start(OperatingSystem.IsWindows()
+        ? new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true }
+        : new ProcessStartInfo("open", [path]));
 
     static Control Field(string label, string value, bool mono = false) =>
         Stack(2, Text(label, 12, FontWeight.SemiBold, "MutedBrush"), Text(value, mono: mono));
@@ -724,7 +726,8 @@ public sealed partial class MainWindow : Window
                 : $"Se descargará la recuperación oficial de Apple de {(string?)summary?["macos"]}."),
             Text("Se copiará la EFI generada en el paso 4."),
             Text($"Se borrará TODO el contenido de: Disco {disk} · {(string?)selected["name"]} ({(double?)selected["size_gb"]:0.0} GB)", weight: FontWeight.SemiBold, brush: "DangerBrush"),
-            Muted("Windows pedirá permiso de administrador para formatear."),
+            Muted(OperatingSystem.IsWindows() ? "Windows pedirá permiso de administrador para formatear."
+                : "macOS puede pedir tu contraseña de administrador para escribir el USB."),
             Text($"Escribe {ConfirmWord} para continuar:"),
             confirm,
             create);
