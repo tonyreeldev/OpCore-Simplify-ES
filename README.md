@@ -40,11 +40,12 @@ El pendrive de instalación se puede crear de dos formas:
 
 ### En Mac (en pruebas)
 
-La misma aplicación para macOS 13 o posterior, en un `.dmg` para Intel y otro para Apple Silicon. Se crean con `gui/build-mac.sh x64` y `gui/build-mac.sh arm64`, y quedan en `dist/`. Hace falta el SDK de .NET 9.
+La misma aplicación para macOS 13 o posterior, en un `.dmg` para Intel y otro para Apple Silicon: [descargar la versión para Mac](https://github.com/tonyreeldev/OpCore-Simplify-ES/releases/tag/gui-mac-2026-12-25). Se crean con `gui/build-mac.sh x64` y `gui/build-mac.sh arm64`, y quedan en `dist/`. Hace falta el SDK de .NET 9.
 
 - El reporte de hardware y el mapa USB se crean en el PC de destino, con la aplicación para Windows. En el Mac se importan.
 - No está firmada con una cuenta de Apple. La primera vez, macOS la bloquea: ve a Ajustes del Sistema, Privacidad y seguridad, y pulsa «Abrir igualmente».
-- Todavía no se ha probado a crear un pendrive real desde el Mac.
+- Probada en Intel: un pendrive en línea y otro sin conexión, creados desde el Mac, arrancaron hasta las utilidades de macOS. La de Apple Silicon no se ha probado en un equipo real.
+- Mientras se crea el pendrive, no bloquees la pantalla: macOS no deja montar discos con ella bloqueada.
 
 **Elegir el tema del menú de arranque**
 
