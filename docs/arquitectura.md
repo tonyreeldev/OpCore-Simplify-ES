@@ -103,7 +103,11 @@ Cuando el autor lo corrija, este módulo se puede quitar.
 
 ## Versión para Mac
 
-Nada de esta sección está probado todavía. Es el análisis de lo que cambia.
+Rama `version-mac`. Ya funciona en macOS: la ventana, generar la EFI, importar el reporte y el mapa USB del PC, y preparar el pendrive en una imagen de disco. Falta probar un pendrive real y empaquetar el `.app`.
+
+- `Scripts/disks_windows.py` y `Scripts/disks_mac.py` tienen las mismas funciones; `usb_installer.py` y `offline_installer.py` eligen una según el sistema.
+- En Mac se comprueba lo escrito antes de cerrar el disco: al cerrarlo, macOS monta el volumen y lo modifica.
+- `diskutil partitionDisk -noEFI` deja la misma distribución que en Windows. Reserva 128 MiB después de HFS+.
 
 ### Sirve sin cambios
 
@@ -129,19 +133,17 @@ Nada de esta sección está probado todavía. Es el análisis de lo que cambia.
 - **Reporte de hardware:** Hardware Sniffer solo funciona en Windows, y además el Mac no es el equipo de destino. La versión de Mac debe pedir un `Report.json` creado en el PC.
 - **Mapa USB:** USBToolBox se usa en el PC de destino. En Mac se puede importar un `UTBMap.kext` ya hecho o seguir con el genérico.
 
-### Decisiones pendientes
+### Decisiones tomadas
 
-1. **Quién escribe el pendrive:** reutilizar `hfs_writer`, ya probado en un equipo real y con el mismo código en los dos sistemas, o usar `createinstallmedia`, que es la herramienta de Apple pero exige tener la aplicación instaladora. Recomendación: `hfs_writer`.
-2. **Mismo repositorio o uno aparte.** Recomendación: el mismo, separando lo que depende del sistema en `Scripts/disks_windows.py` y `Scripts/disks_mac.py`.
-3. **Firma de Apple:** sin una cuenta de desarrollador, macOS avisará al abrir la aplicación y habrá que autorizarla a mano.
+1. El pendrive se escribe con `hfs_writer`, igual que en Windows.
+2. Mismo repositorio, con el código de discos separado por sistema.
+3. Sin cuenta de desarrollador de Apple: la primera vez hay que autorizar la aplicación a mano.
 
-### Orden propuesto
+### Falta
 
-1. Ejecutar en el Mac `python3 -m unittest discover -s tests` y arrancar la ventana con `dotnet run --project gui`.
-2. Separar las funciones de disco y escribir las de Mac, probándolas primero con una imagen de disco (`hdiutil attach -nomount`), nunca con un disco real.
-3. Adaptar los pasos 1 (importar el reporte) y 5 (importar el mapa).
-4. Crear un pendrive real y arrancarlo.
-5. Empaquetar el `.app`.
+1. Crear un pendrive real y arrancarlo.
+2. Empaquetar el `.app`.
+3. Probar la versión de Windows con el código de discos separado, antes de fusionar.
 
 ## Compilar y probar
 

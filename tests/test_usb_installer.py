@@ -89,6 +89,28 @@ class USBInstallerLogic(unittest.TestCase):
         self.assertNotIn("OCK_Files", ui.USBInstaller().usbtoolbox_dir)
         self.assertNotIn(folder, [k.name for k in kext_data.kexts] + ["OpenCorePkg", "macrecovery"])
 
+    def test_import_map_from_the_pc(self):
+        ports = {"IOKitPersonalities": {"XHC0": {"IOProviderMergeProperties": {"ports": {"HS01": {}}}}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            installer = ui.USBInstaller()
+            installer.usb_map_path = os.path.join(tmp, "saved", "UTBMap.kext")
+            contents = os.path.join(tmp, "pc", "USBMap", "UTBMap.kext", "Contents")
+            os.makedirs(contents)
+
+            def write(data):
+                with open(os.path.join(contents, "Info.plist"), "wb") as f:
+                    plistlib.dump(data, f)
+            write(ports)
+            for folder in ("pc", "pc/USBMap", "pc/USBMap/UTBMap.kext"):
+                installer.import_map(os.path.join(tmp, folder))
+                self.assertEqual(installer.map_counts(), {"XHC0": 1})
+            installer.import_map(os.path.dirname(installer.usb_map_path))  # the saved one itself
+            write({"IOKitPersonalities": {}})
+            for folder in ("pc", "saved/.."):
+                with self.assertRaises(RuntimeError):
+                    installer.import_map(os.path.join(tmp, folder))
+            self.assertEqual(installer.map_counts(), {"XHC0": 1})  # a bad map does not replace the good one
+
     def test_map_port_counts(self):
         plist = {"IOKitPersonalities": {
             "XHC0": {"IOProviderMergeProperties": {"ports": {"HS01": {}, "SS01": {}}}},

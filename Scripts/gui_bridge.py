@@ -118,6 +118,7 @@ class Bridge:
         return {
             "exists": True,
             "path": path,
+            "has_acpi": os.path.isdir(os.path.join(os.path.dirname(path), "ACPI")),
             "name": data.get("Motherboard", {}).get("Name", "desconocido"),
             "cpu": data.get("CPU", {}).get("Processor Name", ""),
             "gpus": list(data.get("GPU", {})),
@@ -245,6 +246,10 @@ class Bridge:
         started = self.state.pop("usbtoolbox_started", datetime.datetime.now().timestamp())
         return dict(self.usb_map_status(), created=self.get_app().usb.map_written_since(started))
 
+    def import_usb_map(self, folder):
+        self.get_app().usb.import_map(folder)
+        return self.usb_map_status()
+
     def apply_usb_map(self):
         usb = self.get_app().usb
         counts = usb.map_counts()
@@ -296,7 +301,7 @@ class Bridge:
 
 
 COMMANDS = {"report_summary", "load_report", "export_report", "select_macos", "customize", "build_efi",
-            "usb_map_status", "prepare_usbtoolbox", "finish_usbtoolbox", "apply_usb_map", "list_disks", "offline_info",
+            "usb_map_status", "prepare_usbtoolbox", "finish_usbtoolbox", "import_usb_map", "apply_usb_map", "list_disks", "offline_info",
             "create_usb", "theme_gallery", "current_theme", "set_theme", "check_efi", "change_theme"}
 
 

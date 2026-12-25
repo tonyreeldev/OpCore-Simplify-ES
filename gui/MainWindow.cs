@@ -284,7 +284,10 @@ public sealed partial class MainWindow : Window
                 : Muted("○  " + steps[i]));
     }
 
-    static void OpenFolder(string path) => Process.Start(OperatingSystem.IsWindows()
+    /// <summary>Reading the hardware and mapping its ports only work on the PC itself, with Windows.</summary>
+    static readonly bool Windows = OperatingSystem.IsWindows();
+
+    static void OpenFolder(string path) => Process.Start(Windows
         ? new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true }
         : new ProcessStartInfo("open", [path]));
 
@@ -295,11 +298,13 @@ public sealed partial class MainWindow : Window
 
     IEnumerable<Control> WelcomePage() =>
     [
-        Text("Prepara en Windows todo lo necesario para instalar macOS en tu PC: lee el hardware, te deja elegir la versión de macOS, genera la carpeta EFI de OpenCore, mapea los puertos USB y crea un pendrive de instalación."),
+        Text(!Windows ? "Prepara en este Mac todo lo necesario para instalar macOS en un PC: usa el reporte de hardware del PC, te deja elegir la versión de macOS, genera la carpeta EFI de OpenCore, añade el mapa USB y crea un pendrive de instalación."
+            : "Prepara en Windows todo lo necesario para instalar macOS en tu PC: lee el hardware, te deja elegir la versión de macOS, genera la carpeta EFI de OpenCore, mapea los puertos USB y crea un pendrive de instalación."),
         Card(Text("Necesitas", 15, FontWeight.SemiBold),
-             Text("•  Windows 10 u 11"), Text("•  Conexión a internet"), Text("•  Un pendrive de 16 GB o más")),
+             Text(Windows ? "•  Windows 10 u 11" : "•  El reporte de hardware del PC (se crea en ese PC, con Windows)"),
+             Text("•  Conexión a internet"), Text("•  Un pendrive de 16 GB o más")),
         Callout("Warning", Text("Antes de empezar", 15, FontWeight.SemiBold, "WarningBrush"),
-             Text("Crear el USB borra todo el pendrive. Instalar macOS puede borrar un disco del equipo.")),
+             Text("Crear el USB borra todo el pendrive. Instalar macOS puede borrar un disco del " + (Windows ? "equipo." : "PC."))),
         Card(Text("¿Ya tienes una EFI?", 15, FontWeight.SemiBold),
              Muted("Cambia solo el tema del menú de arranque de una EFI o un USB de OpenCore. No borra ni regenera nada más."),
              Action("Cambiar el tema de una EFI…", ChangeOtherTheme)),
@@ -352,17 +357,28 @@ public sealed partial class MainWindow : Window
                 Action("Usar este reporte", () => LoadReport(new JsonObject { ["path"] = (string?)existingReport["path"] }), primary: true));
         }
         else if (existingReport is not null)
-            yield return Card(Text("Todavía no hay ningún reporte."), Muted("Crea uno nuevo: tarda uno o dos minutos."));
+            yield return Card(Text("Todavía no hay ningún reporte."), Muted(Windows ? "Crea uno nuevo: tarda uno o dos minutos." : "Elige el que creaste en el PC."));
 
-        yield return Row(
-            Action("Crear un reporte nuevo", async () => HandleReport(await Call("export_report"))),
-            Action("Elegir otro archivo…", PickReport));
+        if (Windows)
+            yield return Row(
+                Action("Crear un reporte nuevo", async () => HandleReport(await Call("export_report"))),
+                Action("Elegir otro archivo…", PickReport));
+        else
+        {
+            yield return Card(Text("Cómo traer el reporte del PC", 15, FontWeight.SemiBold),
+                Instruction("En el PC donde vas a instalar macOS, abre OpCore Simplify para Windows y crea el reporte en el paso 1."),
+                Instruction(@"Copia a este Mac la carpeta SysReport completa. Está en %LOCALAPPDATA%\OpCoreSimplify."),
+                Instruction("Elige aquí el archivo Report.json. La carpeta ACPI tiene que estar a su lado."));
+            yield return Action("Elegir Report.json…", PickReport, primary: existingReport?["exists"]?.GetValue<bool>() != true);
+        }
 
         if (reportErrors is not null)
             yield return Callout("Danger", [Text("El reporte no es válido", 15, FontWeight.SemiBold, "DangerBrush"),
-                .. reportErrors.Select(e => Text("•  " + e)), Text("Crea un reporte nuevo.")]);
+                .. reportErrors.Select(e => Text("•  " + e)), Text(Windows ? "Crea un reporte nuevo." : "Crea un reporte nuevo en el PC.")]);
         if (done[1] && report is not null)
             yield return Callout("Success", Text($"Reporte cargado: {(string?)report["name"]}. Hay {choices?.Count ?? 0} versiones de macOS compatibles.", brush: "SuccessBrush"));
+        if (done[1] && (bool?)report?["has_acpi"] == false)
+            yield return Callout("Warning", Text("Falta la carpeta ACPI junto al reporte. Cópiala también desde el PC y vuelve a elegir el reporte: sin ella no se puede preparar la EFI.", brush: "WarningBrush"));
     }
 
     async Task PickReport()
@@ -370,7 +386,7 @@ public sealed partial class MainWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Elegir un reporte de hardware",
-            FileTypeFilter = [new FilePickerFileType("Reporte de hardware (JSON)") { Patterns = ["*.json"] }],
+            FileTypeFilter = [new FilePickerFileType("Reporte de hardware (JSON)") { Patterns = ["*.json"], AppleUniformTypeIdentifiers = ["public.json"] }],
         });
         if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
             await LoadReport(new JsonObject { ["path"] = path });
@@ -613,7 +629,7 @@ public sealed partial class MainWindow : Window
         yield return Muted($"El mapa USB le dice a macOS qué puertos tiene tu equipo. Sin él, algunos puertos pueden no funcionar, y macOS admite como máximo {max} por controlador.");
         if (usbMessage is { } m)
             yield return Callout("Danger", Text(m, brush: "DangerBrush"));
-        yield return GuideCard();
+        yield return Windows ? GuideCard() : ImportMapCard();
         if (terminal?.Running == true)
             yield return Stack(6, Text("USBToolBox (haz clic aquí para escribir)", 13, FontWeight.SemiBold, "MutedBrush"), terminal);
         if (usbMap?["has_map"]?.GetValue<bool>() == true && !(busy && guide >= 2))
@@ -634,6 +650,26 @@ public sealed partial class MainWindow : Window
             yield return Callout("Success", Text("Mapa listo: UTBMap.kext añadido a la EFI (UTBDefault.kext eliminado). Pulsa Siguiente.", brush: "SuccessBrush"));
         if (usbChoice == "skip")
             yield return Callout("Warning", Text("Se usará el mapa genérico (UTBDefault.kext). Algunos puertos pueden no funcionar en macOS.", brush: "WarningBrush"));
+    }
+
+    Control ImportMapCard() => Card(Text("Traer el mapa del PC", 15, FontWeight.SemiBold),
+        Instruction("Los puertos se mapean en el PC donde vas a instalar macOS: el paso 5 de OpCore Simplify para Windows te guía."),
+        Instruction(@"Copia a este Mac la carpeta USBMap. Está en %LOCALAPPDATA%\OpCoreSimplify."),
+        Instruction("Elige aquí esa carpeta o cualquier otra que contenga UTBMap.kext."),
+        Action("Elegir carpeta…", ImportMap, primary: usbMap?["has_map"]?.GetValue<bool>() != true));
+
+    async Task ImportMap()
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Elige la carpeta que contiene UTBMap.kext" });
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder) return;
+        Invalidate(5);
+        try { usbMap = (await Call("import_usb_map", new JsonObject { ["folder"] = folder }))?.AsObject(); }
+        catch (BackendException e) when (!e.Cancelled)
+        {
+            usbMessage = e.Message;
+            return;
+        }
+        await ApplyMap();
     }
 
     async Task MapNow()
@@ -726,7 +762,7 @@ public sealed partial class MainWindow : Window
                 : $"Se descargará la recuperación oficial de Apple de {(string?)summary?["macos"]}."),
             Text("Se copiará la EFI generada en el paso 4."),
             Text($"Se borrará TODO el contenido de: Disco {disk} · {(string?)selected["name"]} ({(double?)selected["size_gb"]:0.0} GB)", weight: FontWeight.SemiBold, brush: "DangerBrush"),
-            Muted(OperatingSystem.IsWindows() ? "Windows pedirá permiso de administrador para formatear."
+            Muted(Windows ? "Windows pedirá permiso de administrador para formatear."
                 : "macOS puede pedir tu contraseña de administrador para escribir el USB."),
             Text($"Escribe {ConfirmWord} para continuar:"),
             confirm,
@@ -759,7 +795,7 @@ public sealed partial class MainWindow : Window
 
     IEnumerable<Control> GuidePage()
     {
-        yield return Muted("Estos pasos pasan fuera de Windows. Márcalos a medida que avances.");
+        yield return Muted((Windows ? "Estos pasos pasan fuera de Windows." : "Estos pasos se hacen en el PC.") + " Márcalos a medida que avances.");
         string[] items =
         [
             "Revisa los ajustes de la BIOS del paso 4.",

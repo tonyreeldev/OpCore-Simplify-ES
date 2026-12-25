@@ -70,6 +70,14 @@ def map_port_counts(info_plist):
     return counts
 
 
+def find_usb_map(folder):
+    """UTBMap.kext given itself or the folder that holds it, such as the USBMap folder of the Windows app."""
+    for path in (folder, os.path.join(folder, "UTBMap.kext"), os.path.join(folder, "USBMap", "UTBMap.kext")):
+        if os.path.basename(os.path.normpath(path)) == "UTBMap.kext" and os.path.isfile(os.path.join(path, "Contents", "Info.plist")):
+            return path
+    raise RuntimeError("No hay ningún UTBMap.kext en {}.".format(folder))
+
+
 def install_usb_map(efi_dir, map_kext):
     """Put UTBMap.kext in the EFI in place of UTBDefault.kext (it needs USBToolBox.kext, which stays)."""
     if not os.path.isfile(os.path.join(map_kext, "Contents", "Info.plist")):
@@ -164,6 +172,25 @@ class USBInstaller:
     def map_written_since(self, started):
         plist_path = os.path.join(self.usb_map_path, "Contents", "Info.plist")
         return os.path.isfile(plist_path) and os.path.getmtime(plist_path) >= started
+
+    def import_map(self, folder):
+        """Saves a map made on the PC where macOS will be installed."""
+        source = find_usb_map(folder)
+        try:
+            with open(os.path.join(source, "Contents", "Info.plist"), "rb") as f:
+                counts = map_port_counts(plistlib.load(f))
+        except (plistlib.InvalidFileException, ValueError, AttributeError):
+            counts = {}
+        if not any(counts.values()):
+            raise RuntimeError("Ese UTBMap.kext está dañado o no tiene puertos.")
+        if os.path.exists(self.usb_map_path) and os.path.samefile(source, self.usb_map_path):
+            return
+        # Copy first, delete after: a failure must not lose the map that was already saved.
+        staged = self.usb_map_path + ".new"
+        shutil.rmtree(staged, ignore_errors=True)
+        shutil.copytree(source, staged)
+        shutil.rmtree(self.usb_map_path, ignore_errors=True)
+        os.replace(staged, self.usb_map_path)
 
     def map_counts(self):
         """Ports per controller in the saved UTBMap.kext; empty if there is no map."""
