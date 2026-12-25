@@ -30,9 +30,10 @@ class DescribeTest(unittest.TestCase):
 class GuardTest(unittest.TestCase):
     def setUp(self):
         self.commands = []
-        for name in ("_read", "_run"):
+        for name in ("_read", "_run", "_screen_locked"):
             self.addCleanup(setattr, mac, name, getattr(mac, name))
         mac._run = lambda args: self.commands.append(args) or (b"", "", 0)
+        mac._screen_locked = lambda: False
 
     def test_changed_disk_is_never_touched(self):
         chosen = mac.describe(info(), 7, set())
@@ -42,6 +43,19 @@ class GuardTest(unittest.TestCase):
                 mac.prepare_offline(chosen, GB, "OC TAHOE")
             self.assertIn("No se borró nada", mac.format_usb(chosen, None, "OC TAHOE")[1])
         self.assertEqual(self.commands, [])
+
+
+class LockedScreenTest(unittest.TestCase):
+    def test_waits_for_the_screen_before_touching_the_disk(self):
+        for name in ("_screen_locked", "_info", "_run", "time"):
+            self.addCleanup(setattr, mac, name, getattr(mac, name))
+        events, locked = [], [True, True, True, False]
+        mac._screen_locked = lambda: locked.pop(0)
+        mac.time = type("Clock", (), {"sleep": staticmethod(lambda seconds: events.append("wait"))})
+        mac._run = lambda args: events.append(args[1]) or (b"", "", 0)
+        mac._info = lambda name: {"MountPoint": "/Volumes/X"}
+        self.assertEqual(mac._mount("disk4s1"), "/Volumes/X")
+        self.assertEqual(events, ["wait", "wait", "mount"])
 
 
 @unittest.skipUnless(sys.platform == "darwin", "solo en macOS")

@@ -5,6 +5,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 
 MIN_DISK_SIZE = 4 * 1024 ** 3
 EFI_PARTITION = 2048 * 1024 ** 2
@@ -89,8 +90,22 @@ def is_admin():
     return os.geteuid() == 0
 
 
+def _screen_locked():
+    root = _plist(["/usr/sbin/ioreg", "-a", "-n", "Root", "-d", "1"])
+    return any(user.get("CGSSessionScreenIsLocked") for user in root.get("IOConsoleUsers") or [])
+
+
+def _wait_unlocked():
+    """With the screen locked, macOS ejects any disk that is about to be mounted."""
+    if _screen_locked():
+        print("Desbloquea la pantalla: con ella bloqueada, macOS expulsa el USB. Esperando...", flush=True)
+        while _screen_locked():
+            time.sleep(1)
+
+
 def _partition(disk, layout, bus):
     """layout: (format, name, size) of each partition. -noEFI: same layout as on Windows, without a hidden partition."""
+    _wait_unlocked()  # diskutil mounts what it formats
     name = guard(disk, bus)
     arguments = [part for partition in layout for part in partition]
     _, error, code = _run(["/usr/sbin/diskutil", "partitionDisk", "-noEFI", name, str(len(layout)), "GPT"] + arguments)
@@ -100,6 +115,7 @@ def _partition(disk, layout, bus):
 
 
 def _mount(name):
+    _wait_unlocked()
     _, error, code = _run(["/usr/sbin/diskutil", "mount", name])
     folder = _info(name).get("MountPoint")
     if code != 0 or not folder:
