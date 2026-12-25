@@ -38,6 +38,14 @@ El pendrive de instalación se puede crear de dos formas:
 
 ![Pantalla principal de OpCore Simplify](docs/images/gui-principal.png)
 
+### En Mac (en pruebas)
+
+La misma aplicación para macOS 13 o posterior, en un `.dmg` para Intel y otro para Apple Silicon. Se crean con `gui/build-mac.sh x64` y `gui/build-mac.sh arm64`, y quedan en `dist/`. Hace falta el SDK de .NET 9.
+
+- El reporte de hardware y el mapa USB se crean en el PC de destino, con la aplicación para Windows. En el Mac se importan.
+- No está firmada con una cuenta de Apple. La primera vez, macOS la bloquea: ve a Ajustes del Sistema, Privacidad y seguridad, y pulsa «Abrir igualmente».
+- Todavía no se ha probado a crear un pendrive real desde el Mac.
+
 **Elegir el tema del menú de arranque**
 
 ![Galería de temas con vista previa](docs/images/tema-galeria.png)

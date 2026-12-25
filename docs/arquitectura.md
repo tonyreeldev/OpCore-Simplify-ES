@@ -103,11 +103,12 @@ Cuando el autor lo corrija, este módulo se puede quitar.
 
 ## Versión para Mac
 
-Rama `version-mac`. Ya funciona en macOS: la ventana, generar la EFI, importar el reporte y el mapa USB del PC, y preparar el pendrive en una imagen de disco. Falta probar un pendrive real y empaquetar el `.app`.
+Rama `version-mac`. Ya funciona en macOS: la ventana, generar la EFI, importar el reporte y el mapa USB del PC, preparar el pendrive en una imagen de disco y el paquete `.dmg` (`gui/build-mac.sh`). Falta probar un pendrive real y el paquete en un Apple Silicon.
 
 - `Scripts/disks_windows.py` y `Scripts/disks_mac.py` tienen las mismas funciones; `usb_installer.py` y `offline_installer.py` eligen una según el sistema.
 - En Mac se comprueba lo escrito antes de cerrar el disco: al cerrarlo, macOS monta el volumen y lo modifica.
 - `diskutil partitionDisk -noEFI` deja la misma distribución que en Windows. Reserva 128 MiB después de HFS+.
+- Al actualizar se borra el Python anterior antes de extraer el nuevo: macOS no deja ejecutar un programa sobrescrito en el mismo archivo.
 
 ### Sirve sin cambios
 
@@ -142,7 +143,7 @@ Rama `version-mac`. Ya funciona en macOS: la ventana, generar la EFI, importar e
 ### Falta
 
 1. Crear un pendrive real y arrancarlo.
-2. Empaquetar el `.app`.
+2. Abrir el paquete de Apple Silicon en uno de esos Mac: se compila, pero no se ha ejecutado.
 3. Probar la versión de Windows con el código de discos separado, antes de fusionar.
 
 ## Compilar y probar
@@ -150,6 +151,7 @@ Rama `version-mac`. Ya funciona en macOS: la ventana, generar la EFI, importar e
 ```powershell
 python -m unittest discover -s tests
 powershell -ExecutionPolicy Bypass -File gui\build.ps1   # deja dist\OpCoreSimplify.exe
+gui/build-mac.sh x64      # en Mac; o arm64. Deja dist/OpCoreSimplify-<versión>-intel.dmg
 ```
 
 Necesita Python 3 y el SDK de .NET 9. `test_my_hardware.py` se omite si no hay un reporte propio en `SysReport/`.

@@ -25,7 +25,7 @@ public sealed class Backend : IDisposable
     public Action<JsonObject>? Progress;
     public Func<JsonObject, Task<string?>>? Prompt;
 
-    /// <summary>Release build: unpack the embedded payload to %LOCALAPPDATA%\OpCoreSimplify. Dev build: the repo and the python on PATH.</summary>
+    /// <summary>Release build: unpack the embedded payload to %LOCALAPPDATA%\OpCoreSimplify (~/Library/Application Support on macOS). Dev build: the repo and the python on PATH.</summary>
     static (string python, string root) Locate()
     {
         using var payload = typeof(Backend).Assembly.GetManifestResourceStream("payload.zip");
@@ -35,7 +35,7 @@ public sealed class Backend : IDisposable
             while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "OpCore-Simplify.py")))
                 dir = dir.Parent;
             if (dir is null)
-                throw new BackendException("No se encontró el código de OpCore Simplify. Usa el .exe que genera gui/build.ps1.");
+                throw new BackendException("No se encontró el código de OpCore Simplify. Usa la aplicación que generan gui/build.ps1 o gui/build-mac.sh.");
             return (OperatingSystem.IsWindows() ? "python" : "python3", dir.FullName);
         }
 
@@ -48,10 +48,13 @@ public sealed class Backend : IDisposable
             // shortcut: files removed in a newer version stay on disk; harmless while the code only adds files.
             payload.Position = 0;
             Directory.CreateDirectory(root);
+            var oldPython = Path.Combine(root, "python");
+            // macOS kills a program whose file was overwritten in place after running it: its signature stays cached.
+            if (OperatingSystem.IsMacOS() && Directory.Exists(oldPython)) Directory.Delete(oldPython, recursive: true);
             ZipFile.ExtractToDirectory(payload, root, overwriteFiles: true);
             File.WriteAllText(stampPath, hash);
         }
-        return (Path.Combine(root, "python", "python.exe"), root);
+        return (OperatingSystem.IsWindows() ? Path.Combine(root, "python", "python.exe") : Path.Combine(root, "python", "bin", "python3"), root);
     }
 
     public async Task StartAsync()
