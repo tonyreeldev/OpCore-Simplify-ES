@@ -2,6 +2,7 @@ from Scripts import integrity_checker
 from Scripts import offline_installer
 from Scripts import resource_fetcher
 from Scripts import utils
+from Scripts.datasets import os_data
 import datetime
 import json
 import os
@@ -60,6 +61,14 @@ def recovery_args(macos_version):
         return None
     board_id, mlb, extra = board
     return ["-b", board_id, "-m", mlb] + extra
+
+
+def volume_label(macos_version):
+    """Name of the USB, such as OC TAHOE. FAT32 allows 11 characters, in capitals."""
+    darwin = int(macos_version.split(".")[0])
+    name = next((v.name for v in os_data.macos_versions if v.darwin_version == darwin), "")
+    label = "OC {}".format({"High Sierra": "HSIERRA"}.get(name, name)).upper()
+    return label if name and len(label) <= 11 else "OPENCORE"
 
 
 def map_port_counts(info_plist):
@@ -313,7 +322,7 @@ class USBInstaller:
 
             self.u.progress_bar(title, INSTALL_STEPS, 1)
             print("Formateando el disco {} en FAT32 (GPT)...".format(disk["Number"]))
-            target, error = disks.format_usb(disk, work_dir)
+            target, error = disks.format_usb(disk, work_dir, volume_label(macos_version))
             if not target:
                 raise RuntimeError("Falló el formateo: {}".format(error))
 
@@ -371,7 +380,7 @@ class USBInstaller:
 
         work_dir = self.u.get_temporary_dir()
         try:
-            target = disks.efi_folder(self._run_offline_writer(disk, info["path"], mac_size, work_dir))
+            target = disks.efi_folder(self._run_offline_writer(disk, info["path"], mac_size, work_dir, volume_label(macos_version)))
             self._offline_progress(4)()
             shutil.copytree(efi_dir, os.path.join(target, "EFI"))
             self.u.progress_bar("Preparando el USB de instalación sin conexión", OFFLINE_STEPS, len(OFFLINE_STEPS), done=True)
@@ -379,7 +388,7 @@ class USBInstaller:
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
 
-    def _run_offline_writer(self, disk, package, mac_size, work_dir):
+    def _run_offline_writer(self, disk, package, mac_size, work_dir, label):
         """Formats and writes in one elevated process, so the system asks for permission only once."""
         job_path = os.path.join(work_dir, "job.json")
         # Not in work_dir: mkdtemp only lets a file's owner read it, and the owner of what the elevated process
@@ -388,7 +397,7 @@ class USBInstaller:
         if os.path.exists(status_path):
             os.remove(status_path)
         with open(job_path, "w", encoding="utf-8") as f:
-            json.dump({"disk": disk, "package": package, "mac_size": mac_size, "status": status_path}, f)
+            json.dump({"disk": disk, "package": package, "mac_size": mac_size, "label": label, "status": status_path}, f)
         process = disks.start_elevated(os.path.abspath(offline_installer.__file__), job_path)
         reports = {"write": self._offline_progress(2), "verify": self._offline_progress(3)}
         while process.poll() is None:

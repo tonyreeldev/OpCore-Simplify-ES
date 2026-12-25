@@ -165,7 +165,8 @@ class OfflineInstallerTest(unittest.TestCase):
         self.assertEqual([list(i["Manifest"]) for i in kept], [["x86,EfiBoot"]])
 
     def test_partition_script_guards_before_erasing(self):
-        script = windows.partition_script({"Number": 3, "Size": 64 * GB, "SerialNumber": "AB'12"}, 20 * GB)
+        script = windows.partition_script({"Number": 3, "Size": 64 * GB, "SerialNumber": "AB'12"}, 20 * GB, "OC TAHOE")
+        self.assertIn("-NewFileSystemLabel 'OC TAHOE'", script)
         guard = script.index("throw 'The selected disk changed")
         for destructive in ("Clear-Disk", "Set-Disk -Number 3 -PartitionStyle", "Remove-Partition", "New-Partition", "Format-Volume"):
             self.assertLess(guard, script.index(destructive))

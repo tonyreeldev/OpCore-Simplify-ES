@@ -10,6 +10,11 @@ GB = 1024 ** 3
 
 
 class USBInstallerLogic(unittest.TestCase):
+    def test_volume_label_per_version(self):
+        labels = [ui.volume_label("{}.99.99".format(d)) for d in range(17, 27)]
+        self.assertEqual(labels, ["OC HSIERRA", "OC MOJAVE", "OC CATALINA", "OC BIG SUR", "OC MONTEREY", "OC VENTURA",
+                                  "OC SONOMA", "OC SEQUOIA", "OC TAHOE", "OPENCORE"])
+
     def test_recovery_board_per_version(self):
         self.assertEqual(ui.recovery_args("22.99.99"), ["-b", "Mac-B4831CEBD52A0C4C", "-m", "00000000000000000"])
         self.assertEqual(ui.recovery_args("25.0.0")[-2:], ["-os", "latest"])
@@ -31,7 +36,8 @@ class USBInstallerLogic(unittest.TestCase):
         self.assertEqual(windows.usable_disks(None), [])
 
     def test_format_script_guards_the_exact_disk(self):
-        script = windows.format_script({"Number": 3, "Size": 32 * GB, "SerialNumber": " AB'12 "})
+        script = windows.format_script({"Number": 3, "Size": 32 * GB, "SerialNumber": " AB'12 "}, "OC TAHOE")
+        self.assertIn("-NewFileSystemLabel 'OC TAHOE'", script)
         guard = script.splitlines()[2]
         self.assertIn("-ne 'USB'", guard)
         self.assertIn("$d.IsSystem", guard)

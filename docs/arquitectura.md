@@ -70,7 +70,7 @@ Reproduce el resultado de `createinstallmedia` sin necesitar un Mac:
 
 1. Busca en el catálogo de Apple el `InstallAssistant.pkg` más nuevo de la versión elegida (Big Sur a Tahoe).
 2. Lo descarga por trozos. Cada uno se comprueba con el SHA-256 de `integrityDataV1`, y si se corta, continúa.
-3. Prepara el pendrive en GPT: una partición FAT32 «OPENCORE» de 2 GB para la EFI y otra HFS+ para el instalador.
+3. Prepara el pendrive en GPT: una partición FAT32 de 2 GB con el nombre de la versión («OC TAHOE», «OC SEQUOIA»…) para la EFI y otra HFS+ para el instalador.
 4. Escribe la partición HFS+ directamente en el disco y la vuelve a leer entera.
 5. Copia la EFI.
 

@@ -107,11 +107,11 @@ def _mount(name):
     return folder
 
 
-def format_usb(disk, work_dir, bus=USB):
+def format_usb(disk, work_dir, label, bus=USB):
     """One FAT32 partition. Returns (folder, error)."""
-    layout = [("MS-DOS FAT32", "OPENCORE", "R")]
+    layout = [("MS-DOS FAT32", label, "R")]
     if disk["Size"] > MAX_FAT + EXTRA_SPACE:
-        layout = [("MS-DOS FAT32", "OPENCORE", "{}B".format(MAX_FAT)), ("Free Space", "-", "R")]
+        layout = [("MS-DOS FAT32", label, "{}B".format(MAX_FAT)), ("Free Space", "-", "R")]
     try:
         return _mount(_partition(disk, layout, bus) + "s1"), None
     except RuntimeError as e:
@@ -128,9 +128,9 @@ def start_elevated(script, job_path):
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
 
-def prepare_offline(disk, mac_size, bus=USB):
+def prepare_offline(disk, mac_size, label, bus=USB):
     """Erases the USB and makes both partitions. Runs elevated. device, offset and size say where HFS+ goes."""
-    name = _partition(disk, [("MS-DOS FAT32", "OPENCORE", "{}B".format(EFI_PARTITION)), ("HFS+", "MACOS", "R")], bus)
+    name = _partition(disk, [("MS-DOS FAT32", label, "{}B".format(EFI_PARTITION)), ("HFS+", "MACOS", "R")], bus)
     # Both unmounted: HFS+ is about to be overwritten, and the user has to mount the other one to be able to write in it.
     for part in ("s1", "s2"):
         _, error, code = _run(["/usr/sbin/diskutil", "unmount", "force", name + part])

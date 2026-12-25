@@ -39,8 +39,8 @@ class GuardTest(unittest.TestCase):
         for now in (None, dict(chosen, RegistryID=8), dict(chosen, Size=64 * GB)):
             mac._read = lambda name, bus: now
             with self.assertRaisesRegex(RuntimeError, "No se borró nada"):
-                mac.prepare_offline(chosen, GB)
-            self.assertIn("No se borró nada", mac.format_usb(chosen, None)[1])
+                mac.prepare_offline(chosen, GB, "OC TAHOE")
+            self.assertIn("No se borró nada", mac.format_usb(chosen, None, "OC TAHOE")[1])
         self.assertEqual(self.commands, [])
 
 
@@ -67,11 +67,12 @@ class ImageTest(unittest.TestCase):
             mac.guard(self.disk)
 
     def test_online_usb(self):
-        folder, error = mac.format_usb(self.disk, None, bus="Disk Image")
+        folder, error = mac.format_usb(self.disk, None, "OC MONTEREY", bus="Disk Image")
         self.assertIsNone(error)
         with open(os.path.join(folder, "x"), "w") as f:
             f.write("ok")
         part = mac._info(folder)
+        self.assertEqual(part["VolumeName"], "OC MONTEREY")
         self.assertEqual((part["FilesystemType"], part["PartitionMapPartitionOffset"] > 0), ("msdos", True))
 
     def test_offline_usb(self):
@@ -80,8 +81,9 @@ class ImageTest(unittest.TestCase):
         package = os.path.join(self.tmp, "p.pkg")
         with open(package, "wb") as f:
             f.write(fake_package())
-        made = mac.prepare_offline(self.disk, 10 * GB, bus="Disk Image")
+        made = mac.prepare_offline(self.disk, 10 * GB, "OC TAHOE", bus="Disk Image")
         self.assertTrue(made["device"].startswith("/dev/r" + self.device[len("/dev/"):] + "s"))
+        self.assertEqual(mac._info(made["efi"])["VolumeName"], "OC TAHOE")
         stages = []
         offline.write_partition(package, made["device"], made["offset"], made["size"], lambda stage, *a: stages.append(stage))
         self.assertEqual(set(stages), {"write", "verify"})

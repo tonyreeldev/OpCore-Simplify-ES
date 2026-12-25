@@ -427,7 +427,7 @@ def main(job_path):
     status = StatusFile(job["status"])
     try:
         status.write(stage="format")
-        made = disks.prepare_offline(job["disk"], int(job["mac_size"]))
+        made = disks.prepare_offline(job["disk"], int(job["mac_size"]), job["label"])
         write_partition(job["package"], made["device"], made["offset"], made["size"], lambda stage, done, total: status.write(
             force=done == total, stage=stage, done=done, total=total))
         status.write(stage="done", efi=made["efi"])

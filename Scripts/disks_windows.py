@@ -43,14 +43,14 @@ def guard_lines(disk):
     ]
 
 
-def format_script(disk):
+def format_script(disk, label):
     number = int(disk["Number"])
     return "\n".join(guard_lines(disk) + [
         "Initialize-Disk -Number {} -PartitionStyle GPT".format(number),
         # FAT32 volumes over 32 GB cannot be created by Windows; 16 GB is plenty for EFI + recovery.
         "$size = [Math]::Min(16GB, (Get-Disk -Number {}).LargestFreeExtent)".format(number),
         "$p = New-Partition -DiskNumber {} -Size $size -AssignDriveLetter".format(number),
-        "$null = Format-Volume -Partition $p -FileSystem FAT32 -NewFileSystemLabel 'OPENCORE' -Confirm:$false",
+        "$null = Format-Volume -Partition $p -FileSystem FAT32 -NewFileSystemLabel '{}' -Confirm:$false".format(label),
         "(Get-Partition -DiskNumber {} -PartitionNumber $p.PartitionNumber).DriveLetter".format(number),
     ])
 
@@ -88,9 +88,9 @@ def is_admin():
         return False
 
 
-def format_disk(disk, work_dir):
+def format_disk(disk, work_dir, label):
     """Returns (drive_letter, error). Asks for UAC only if this process is not already elevated."""
-    script = format_script(disk)
+    script = format_script(disk, label)
     if is_admin():
         out, err, code = powershell(script)
         return (parse_drive_letter(out), None) if code == 0 else (None, err.strip() or out.strip())
@@ -146,7 +146,7 @@ def list_disks():
     return usable_disks(disks)
 
 
-def partition_script(disk, mac_size):
+def partition_script(disk, mac_size, label):
     """PowerShell that erases exactly this USB and prints {letter, offset, size} as JSON."""
     number = int(disk["Number"])
     return "\n".join(guard_lines(disk) + [
@@ -156,16 +156,16 @@ def partition_script(disk, mac_size):
         "if ((Get-Disk -Number {}).PartitionStyle -ne 'GPT') {{ throw 'Windows no pudo preparar el USB en formato GPT.' }}".format(number),
         "Get-Partition -DiskNumber {0} -ErrorAction SilentlyContinue | Remove-Partition -Confirm:$false".format(number),
         "$p = New-Partition -DiskNumber {} -Size {} -AssignDriveLetter".format(number, EFI_PARTITION),
-        "$null = Format-Volume -Partition $p -FileSystem FAT32 -NewFileSystemLabel 'OPENCORE' -Confirm:$false",
+        "$null = Format-Volume -Partition $p -FileSystem FAT32 -NewFileSystemLabel '{}' -Confirm:$false".format(label),
         "$m = New-Partition -DiskNumber {} -Size {} -GptType '{}'".format(number, int(mac_size), APPLE_HFS),
         "$l = (Get-Partition -DiskNumber {} -PartitionNumber $p.PartitionNumber).DriveLetter".format(number),
         "@{ letter = \"$l\"; offset = $m.Offset; size = $m.Size } | ConvertTo-Json -Compress",
     ])
 
 
-def format_usb(disk, work_dir):
+def format_usb(disk, work_dir, label):
     """One FAT32 partition. Returns (folder, error)."""
-    letter, error = format_disk(disk, work_dir)
+    letter, error = format_disk(disk, work_dir, label)
     return ("{}:\\".format(letter), None) if letter else (None, error or "no se obtuvo la letra de unidad")
 
 
@@ -180,9 +180,9 @@ def start_elevated(script, job_path):
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
-def prepare_offline(disk, mac_size):
+def prepare_offline(disk, mac_size, label):
     """Erases the USB and makes both partitions. Runs elevated. device, offset and size say where HFS+ goes."""
-    out, err, code = powershell(partition_script(disk, mac_size))
+    out, err, code = powershell(partition_script(disk, mac_size, label))
     if code != 0:
         raise RuntimeError("Falló el formateo: {}".format((err or out or "código {}".format(code)).strip()))
     made = json.loads(out.strip().splitlines()[-1])
